@@ -33,7 +33,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
   Future<void> _export(ExpensesState state) async {
     final messenger = ScaffoldMessenger.of(context);
-    final path = await CsvExport.save(
+    final message = await CsvExport.save(
       suggestedName:
           'expenses-${DateFormat('yyyyMMdd').format(DateTime.now())}.csv',
       rows: [
@@ -60,8 +60,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ],
       ],
     );
-    if (path != null) {
-      messenger.showSnackBar(SnackBar(content: Text('Exported to $path')));
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

@@ -27,7 +27,7 @@ class ProfitLossCard extends StatelessWidget {
   Future<void> _export(BuildContext context) async {
     final pl = profitLoss;
     final messenger = ScaffoldMessenger.of(context);
-    final path = await CsvExport.save(
+    final message = await CsvExport.save(
       suggestedName:
           'profit-and-loss-${DateFormat('yyyyMMdd').format(DateTime.now())}.csv',
       rows: [
@@ -56,8 +56,8 @@ class ProfitLossCard extends StatelessWidget {
           ],
       ],
     );
-    if (path != null) {
-      messenger.showSnackBar(SnackBar(content: Text('Exported to $path')));
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
