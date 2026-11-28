@@ -5,6 +5,7 @@ import '../../../../core/database/migrations.dart';
 import '../../../checkout/domain/payment.dart';
 import '../../../expenses/domain/expense.dart';
 import '../models/inventory_item.dart';
+import '../../../../licensing/license_guard.dart';
 
 class InventoryLocalService {
   InventoryLocalService({required this.database});
@@ -61,6 +62,7 @@ class InventoryLocalService {
     bool recordExpense = false,
     PaymentMethod paymentMethod = PaymentMethod.cash,
   }) async {
+    LicenseGuard.ensureCanEdit();
     if (quantity <= 0) {
       throw ArgumentError('Quantity must be greater than zero.');
     }
@@ -141,6 +143,7 @@ class InventoryLocalService {
     required String productId,
     required int quantity,
   }) async {
+    LicenseGuard.ensureCanEdit();
     if (quantity <= 0) {
       throw ArgumentError('Quantity must be greater than zero.');
     }

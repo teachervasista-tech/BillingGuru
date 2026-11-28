@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../../../core/database/app_database.dart';
 import '../../domain/invoice_sequence.dart';
 import '../../domain/sale.dart';
+import '../../../../licensing/license_guard.dart';
 
 class CheckoutRepository {
   CheckoutRepository({required this.database});
@@ -28,6 +29,7 @@ class CheckoutRepository {
   }
 
   Future<void> saveSale(Sale sale) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
 
     await db.transaction((transaction) async {

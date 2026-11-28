@@ -4,6 +4,7 @@ import '../../../../core/database/app_database.dart';
 import '../product_category_service.dart';
 import '../models/product.dart';
 import '../models/product_mapper.dart';
+import '../../../../licensing/license_guard.dart';
 
 class ProductLocalService {
   ProductLocalService({required this.database});
@@ -135,6 +136,7 @@ class ProductLocalService {
   }
 
   Future<void> insertProduct(Product product) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     final barcode = product.barcode.trim();
 
@@ -165,6 +167,7 @@ class ProductLocalService {
   }
 
   Future<void> updateProduct(Product product) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     final barcode = product.barcode.trim();
 
@@ -201,6 +204,7 @@ class ProductLocalService {
   }
 
   Future<void> deactivateProduct(String productId) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
 
     final updatedRows = await db.update(
@@ -216,6 +220,7 @@ class ProductLocalService {
   }
 
   Future<void> activateProduct(String productId) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
 
     final updatedRows = await db.update(

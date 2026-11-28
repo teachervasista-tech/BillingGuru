@@ -5,6 +5,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/row_reader.dart';
 import '../../../core/period/date_range.dart';
 import '../domain/expense.dart';
+import '../../../licensing/license_guard.dart';
 
 /// Number of months covered by [range]; whole calendar months are exact,
 /// anything else is prorated by days.
@@ -38,6 +39,7 @@ class ExpenseLocalService {
   }
 
   Future<void> saveCategory(ExpenseCategory category) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.insert(
       'expense_categories',
@@ -51,6 +53,7 @@ class ExpenseLocalService {
     int color, {
     int monthlyBudgetCents = 0,
   }) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     final order = (await db.rawQuery(
       'SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM expense_categories',
@@ -103,6 +106,7 @@ class ExpenseLocalService {
   }
 
   Future<void> saveExpense(Expense expense) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.insert(
       'expenses',
@@ -112,6 +116,7 @@ class ExpenseLocalService {
   }
 
   Future<void> deleteExpense(String id) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.transaction((txn) async {
       // Keep the stock ledger intact but drop the link to the expense.
@@ -174,6 +179,7 @@ class ExpenseLocalService {
   }
 
   Future<void> saveRecurring(RecurringExpense recurring) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.insert(
       'recurring_expenses',
@@ -183,6 +189,7 @@ class ExpenseLocalService {
   }
 
   Future<void> deleteRecurring(String id) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.delete('recurring_expenses', where: 'id = ?', whereArgs: [id]);
   }
@@ -190,6 +197,8 @@ class ExpenseLocalService {
   /// Creates an expense for every due occurrence up to and including
   /// [today] and advances each template. Returns the number created.
   Future<int> materializeDueRecurring(DateTime today) async {
+    // Read-only license: skip quietly; due items catch up after renewal.
+    if (!LicenseGuard.canEdit) return 0;
     final db = await database.database;
     final todayDate = DateTime(today.year, today.month, today.day);
     var created = 0;

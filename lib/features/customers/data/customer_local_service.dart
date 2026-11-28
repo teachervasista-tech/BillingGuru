@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/row_reader.dart';
 import '../domain/customer.dart';
+import '../../../licensing/license_guard.dart';
 
 class CustomerLocalService {
   CustomerLocalService({required this.database});
@@ -28,6 +29,7 @@ class CustomerLocalService {
   }
 
   Future<void> saveCustomer(Customer customer) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.insert(
       'customers',
@@ -38,6 +40,7 @@ class CustomerLocalService {
 
   /// Deletes the customer; their past sales are kept as walk-in sales.
   Future<void> deleteCustomer(String id) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.transaction((txn) async {
       await txn.update(

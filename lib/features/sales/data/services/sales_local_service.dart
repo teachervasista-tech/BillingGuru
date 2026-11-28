@@ -6,6 +6,7 @@ import '../../../../core/database/row_reader.dart';
 import '../../../checkout/domain/sale_item.dart';
 import '../../domain/sales_period.dart';
 import '../models/sale_summary.dart';
+import '../../../../licensing/license_guard.dart';
 
 class SalesLocalService {
   SalesLocalService({required this.database});
@@ -97,6 +98,7 @@ class SalesLocalService {
   /// Cancels the whole sale: restocks every unit not yet returned and
   /// refunds the remaining amount.
   Future<void> voidSale(String saleId, {String? reason}) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.transaction((txn) async {
       final sale = await _openSale(txn, saleId);
@@ -130,6 +132,7 @@ class SalesLocalService {
     Map<String, int> quantities, {
     String? reason,
   }) async {
+    LicenseGuard.ensureCanEdit();
     final requested = {
       for (final e in quantities.entries)
         if (e.value > 0) e.key: e.value,

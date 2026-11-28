@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/migrations.dart';
 import '../../../core/database/row_reader.dart';
+import '../../../licensing/license_guard.dart';
 
 class ProductCategory {
   const ProductCategory({
@@ -95,6 +96,7 @@ class ProductCategoryService {
   }
 
   Future<void> add(String name, int color) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     final trimmed = name.trim();
     if (trimmed.isEmpty) throw const CategoryException('Enter a name.');
@@ -118,6 +120,7 @@ class ProductCategoryService {
     required String name,
     required int color,
   }) async {
+    LicenseGuard.ensureCanEdit();
     final trimmed = name.trim();
     if (trimmed.isEmpty) throw const CategoryException('Enter a name.');
     final db = await database.database;
@@ -142,6 +145,7 @@ class ProductCategoryService {
   }
 
   Future<void> setActive(String id, bool active) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.update(
       'product_categories',
@@ -153,6 +157,7 @@ class ProductCategoryService {
 
   /// Moves a category one place up (-1) or down (+1) in the display order.
   Future<void> move(String id, int direction) async {
+    LicenseGuard.ensureCanEdit();
     final categories = await getCategories();
     final index = categories.indexWhere((c) => c.id == id);
     final target = index + direction;
@@ -179,6 +184,7 @@ class ProductCategoryService {
     ProductCategory category, {
     String? moveProductsTo,
   }) async {
+    LicenseGuard.ensureCanEdit();
     final db = await database.database;
     await db.transaction((txn) async {
       final remaining = (await txn.rawQuery(

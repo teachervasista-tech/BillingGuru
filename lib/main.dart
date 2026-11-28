@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +14,8 @@ import 'core/database/database_initializer.dart';
 import 'core/printing/receipt_template_provider.dart';
 import 'core/settings/app_settings_provider.dart';
 import 'core/tax/tax_rate_provider.dart';
+import 'licensing/license_guard.dart';
+import 'licensing/license_setup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +23,15 @@ Future<void> main() async {
   await AppColorTheme.load();
 
   await initializeDatabase();
-  await AppDatabase.instance.database;
+  final db = await AppDatabase.instance.database;
+
+  // Offline license check (desktop/mobile only; web has no machine ID).
+  if (!kIsWeb) {
+    LicenseGuard.service = await createLicenseService(
+      database: db,
+      databasePath: await AppDatabase.instance.databasePath,
+    );
+  }
 
   final container = ProviderContainer();
 
