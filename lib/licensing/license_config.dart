@@ -24,5 +24,5 @@ const kLicenseConfig = LicenseConfig(
   clockSecret: kClockSecret,
   // Must match KEYGEN_GRACE_DAYS in the admin tool.
   rules: LicenseRules(warnDays: 30, graceDays: 15),
-  appVersion: '2.2.0',
+  appVersion: '2.3.0',
 );
