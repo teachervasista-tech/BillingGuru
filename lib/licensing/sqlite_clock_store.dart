@@ -1,7 +1,8 @@
-import 'package:license_core/license_core.dart';
 import 'package:sqflite_common/sqlite_api.dart';
 
-/// Keeps the signed "last seen" date inside your app's own SQLite database.
+import 'clock_guard.dart';
+
+/// Keeps the signed "last seen" date inside the app's own SQLite database.
 /// Deleting it would mean deleting the client's data too, so this is the
 /// strongest of the clock stores.
 ///
@@ -11,9 +12,6 @@ class SqliteClockStore implements ClockStore {
 
   final Database db;
   final String key;
-
-  @override
-  String get name => 'sqlite';
 
   Future<void> _ensureTable() => db.execute(
     'CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)',

@@ -1,4 +1,4 @@
-import 'package:license_core/license_core.dart';
+import 'license_service.dart';
 
 /// Thrown by data services when the license has ended and the app is
 /// read-only. [toString] is the user-facing message so existing

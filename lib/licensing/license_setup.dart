@@ -1,16 +1,19 @@
 import 'dart:io';
 
-import 'package:license_core/license_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common/sqlite_api.dart';
 
+import 'clock_guard.dart';
+import 'keygen_client.dart';
 import 'license_config.dart';
+import 'license_service.dart';
+import 'machine_fingerprint.dart';
 import 'sqlite_clock_store.dart';
 
-/// Creates and starts the license service. Call once in main(), after you
-/// open your SQLite database.
+/// Creates and starts the license service. Call once in main(), after the
+/// app's SQLite database is open.
 ///
-/// [database]      your app's open database (adds the strongest clock store)
+/// [database]      the app's open database (holds the strongest clock store)
 /// [databasePath]  path of that database file (its "last modified" date is
 ///                 used as evidence if the clock is set back)
 Future<LicenseService> createLicenseService({
@@ -18,23 +21,36 @@ Future<LicenseService> createLicenseService({
   String? databasePath,
 }) async {
   final support = await getApplicationSupportDirectory();
+  final sep = Platform.pathSeparator;
+  final licenseDir = Directory('${support.path}${sep}license');
 
-  final extraStores = <ClockStore>[
+  final stores = <ClockStore>[
+    FileClockStore('${licenseDir.path}$sep.clock'),
     // A second copy outside the app folder, with a meaningless name.
     if (Platform.environment['LOCALAPPDATA'] case final local?)
-      FileClockStore(
-        '$local${Platform.pathSeparator}${hiddenStoreName(kClockSecret)}',
-      ),
+      FileClockStore('$local$sep${hiddenStoreName(kClockSecret)}'),
     if (database != null) SqliteClockStore(database),
   ];
 
   final service = LicenseService(
-    config: kLicenseConfig,
-    dataDir: support,
-    extraClockStores: extraStores,
-    evidenceFiles: [?databasePath],
+    dataDir: licenseDir,
+    clock: ClockGuard(
+      secret: kClockSecret,
+      stores: stores,
+      evidenceFiles: [?databasePath],
+    ),
+    fingerprintReader: () =>
+        readMachineFingerprint(salt: kFingerprintSalt, fallbackDir: licenseDir),
+    publicKeyHex: kKeygenPublicKey,
+    signingSecret: kClockSecret,
+    keygen: KeygenClient(accountId: kKeygenAccountId, baseUrl: kKeygenApiBase),
+    productId: kKeygenProductId.isEmpty ? null : kKeygenProductId,
+    warnDays: kWarnDays,
+    graceDays: kGraceDays,
+    machineFileTtl: kMachineFileTtl,
+    onlineCheckEvery: kOnlineCheckEvery,
   );
   await service.refresh();
-  service.start(); // re-checks every 10 minutes while the app is open
+  service.start();
   return service;
 }
