@@ -81,13 +81,20 @@ class ProfitLossCard extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: Text(label, style: style)),
-            if (note != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Text(note, style: theme.textTheme.bodySmall),
+            // The note goes under the label so the amount always fits.
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: style),
+                  if (note != null)
+                    Text(note, style: theme.textTheme.bodySmall),
+                ],
               ),
+            ),
+            const SizedBox(width: 12),
             Text(
               negative ? '− ${_money(cents)}' : _money(cents),
               key: key,

@@ -627,8 +627,11 @@ class _PrinterSettingsTabState extends ConsumerState<_PrinterSettingsTab> {
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: IntrinsicWidth(
+                  child: ConstrainedBox(
+                    // Shrinks on phones/large text; long labels ellipsize.
+                    constraints: const BoxConstraints(maxWidth: 420),
                     child: DropdownButtonFormField<ReceiptTemplate>(
+                      isExpanded: true,
                       key: ValueKey(selectedTemplate),
                       initialValue: selectedTemplate,
                       decoration: const InputDecoration(
@@ -661,8 +664,10 @@ class _PrinterSettingsTabState extends ConsumerState<_PrinterSettingsTab> {
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: IntrinsicWidth(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
                     child: DropdownButtonFormField<ReceiptPaperSize>(
+                      isExpanded: true,
                       key: ValueKey(paperSize),
                       initialValue: paperSize,
                       decoration: const InputDecoration(

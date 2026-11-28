@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/widgets/copyright_banner.dart';
 import '../../../../app/widgets/period_dropdown.dart';
+import '../../../../app/widgets/responsive.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../../../checkout/domain/sale_item.dart';
 import '../widgets/return_items_dialog.dart';
@@ -62,98 +63,102 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
           ),
         ],
       ),
-      body: Row(
-        children: [
-          const VerticalDivider(width: 1, thickness: 1),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Sales history',
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      labelText: 'Search sales',
-                      hintText: 'Search by invoice number',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
+      body: ScrollWhenShort(
+        child: Row(
+          children: [
+            const VerticalDivider(width: 1, thickness: 1),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Sales history',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        labelText: 'Search sales',
+                        hintText: 'Search by invoice number',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
 
-                          ref
-                              .read(salesViewModelProvider.notifier)
-                              .clearSearch();
+                            ref
+                                .read(salesViewModelProvider.notifier)
+                                .clearSearch();
+                          },
+                        ),
+                      ),
+                      onChanged: (value) {
+                        ref.read(salesViewModelProvider.notifier).search(value);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: PeriodDropdown(
+                        selected: salesAsync.value?.period ?? PeriodPreset.all,
+                        onChanged: (period) => ref
+                            .read(salesViewModelProvider.notifier)
+                            .setPeriod(period),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Expanded(
+                      child: salesAsync.when(
+                        loading: () {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        },
+                        error: (error, stackTrace) {
+                          return _ErrorView(
+                            message: 'Unable to load sales:\n$error',
+                            onRetry: () {
+                              ref
+                                  .read(salesViewModelProvider.notifier)
+                                  .loadSales();
+                            },
+                          );
+                        },
+                        data: (salesState) {
+                          if (salesState.sales.isEmpty) {
+                            return const _EmptySalesView();
+                          }
+
+                          return RefreshIndicator(
+                            onRefresh: () {
+                              return ref
+                                  .read(salesViewModelProvider.notifier)
+                                  .loadSales();
+                            },
+                            child: ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              itemCount: salesState.sales.length,
+                              itemBuilder: (context, index) {
+                                return SaleListTile(
+                                  sale: salesState.sales[index],
+                                );
+                              },
+                            ),
+                          );
                         },
                       ),
                     ),
-                    onChanged: (value) {
-                      ref.read(salesViewModelProvider.notifier).search(value);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: PeriodDropdown(
-                      selected: salesAsync.value?.period ?? PeriodPreset.all,
-                      onChanged: (period) => ref
-                          .read(salesViewModelProvider.notifier)
-                          .setPeriod(period),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: salesAsync.when(
-                      loading: () {
-                        return const Center(child: CircularProgressIndicator());
-                      },
-                      error: (error, stackTrace) {
-                        return _ErrorView(
-                          message: 'Unable to load sales:\n$error',
-                          onRetry: () {
-                            ref
-                                .read(salesViewModelProvider.notifier)
-                                .loadSales();
-                          },
-                        );
-                      },
-                      data: (salesState) {
-                        if (salesState.sales.isEmpty) {
-                          return const _EmptySalesView();
-                        }
-
-                        return RefreshIndicator(
-                          onRefresh: () {
-                            return ref
-                                .read(salesViewModelProvider.notifier)
-                                .loadSales();
-                          },
-                          child: ListView.builder(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            itemCount: salesState.sales.length,
-                            itemBuilder: (context, index) {
-                              return SaleListTile(
-                                sale: salesState.sales[index],
-                              );
-                            },
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       bottomNavigationBar: const CopyrightBanner(),
     );

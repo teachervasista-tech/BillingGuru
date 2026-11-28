@@ -5,6 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../app/widgets/copyright_banner.dart';
+import '../../../../app/widgets/responsive.dart';
+import '../../../../core/currency/currency_formatter.dart';
+import '../../../../core/currency/currency_provider.dart';
+import '../../../../core/tax/tax_rate_provider.dart';
 import '../../../products/presentation/widgets/product_category_pane.dart';
 import '../../../products/presentation/widgets/product_search_field.dart';
 import '../../../products/presentation/view_models/product_view_model.dart';
@@ -230,21 +234,88 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           ),
         ],
       ),
-      body: Row(
-        children: [
-          const VerticalDivider(width: 1, thickness: 1),
-          Expanded(
-            child: Row(
+      // Phones: products full width, the cart opens from a bar at the bottom.
+      body: _useCartBar(context)
+          ? const _ProductsPanel()
+          : Row(
               children: [
-                const Expanded(flex: 7, child: _ProductsPanel()),
                 const VerticalDivider(width: 1, thickness: 1),
-                Expanded(flex: 3, child: _CartPanel(cart: cart)),
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Expanded(flex: 7, child: _ProductsPanel()),
+                      const VerticalDivider(width: 1, thickness: 1),
+                      Expanded(flex: 3, child: _CartPanel(cart: cart)),
+                    ],
+                  ),
+                ),
               ],
             ),
+      bottomNavigationBar: _useCartBar(context)
+          ? const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [_CartBar(), CopyrightBanner()],
+            )
+          : const CopyrightBanner(),
+    );
+  }
+}
+
+/// Phones, or large text on any screen: no room for a cart column.
+bool _useCartBar(BuildContext context) =>
+    Breakpoints.isCompactOrLargeText(context);
+
+/// Phone layout: item count and total; tap to open the cart.
+class _CartBar extends ConsumerWidget {
+  const _CartBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(cartProvider);
+    ref.watch(defaultTaxRateProvider);
+    final cart = ref.read(cartProvider.notifier);
+    final total = CurrencyFormatter.formatCents(
+      cart.totalCents,
+      currency: ref.watch(currencyProvider),
+    );
+
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: FilledButton.icon(
+            key: const Key('openCart'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: () => _showCart(context),
+            icon: Badge.count(
+              count: cart.itemCount,
+              isLabelVisible: cart.itemCount > 0,
+              child: const Icon(Icons.shopping_cart),
+            ),
+            label: Text('View cart · $total'),
           ),
-        ],
+        ),
       ),
-      bottomNavigationBar: const CopyrightBanner(),
+    );
+  }
+
+  void _showCart(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => FractionallySizedBox(
+        heightFactor: 0.9,
+        child: Consumer(
+          builder: (context, ref, _) =>
+              _CartPanel(cart: ref.watch(cartProvider)),
+        ),
+      ),
     );
   }
 }
@@ -258,29 +329,26 @@ class _ProductsPanel extends ConsumerWidget {
 
     return Container(
       color: Theme.of(context).colorScheme.surface,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (productState != null) ...[
-            ProductCategoryPane(productState: productState),
-            const VerticalDivider(width: 1, thickness: 1),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Text(
-                    'Products',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
+      child: SidePaneLayout(
+        pane: productState == null
+            ? null
+            : ProductCategoryPane(productState: productState),
+        child: ScrollWhenShort(
+          minHeight: 360,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Text(
+                  'Products',
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                const Expanded(child: ProductSearchField()),
-              ],
-            ),
+              ),
+              const Expanded(child: ProductSearchField()),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -295,29 +363,32 @@ class _CartPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: Theme.of(context).colorScheme.surfaceContainerLowest,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Text(
-              'Current Cart',
-              style: Theme.of(context).textTheme.headlineSmall,
+      // Large text makes the totals card tall: scroll rather than overflow.
+      child: ScrollWhenShort(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Text(
+                'Current Cart',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
             ),
-          ),
-          Expanded(
-            child: cart.isEmpty
-                ? const Center(child: Text('The cart is empty'))
-                : ListView.builder(
-                    padding: const EdgeInsets.all(8),
-                    itemCount: cart.length,
-                    itemBuilder: (context, index) {
-                      return CartItemTile(item: cart[index]);
-                    },
-                  ),
-          ),
-          const CartSummary(),
-        ],
+            Expanded(
+              child: cart.isEmpty
+                  ? const Center(child: Text('The cart is empty'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(8),
+                      itemCount: cart.length,
+                      itemBuilder: (context, index) {
+                        return CartItemTile(item: cart[index]);
+                      },
+                    ),
+            ),
+            const CartSummary(),
+          ],
+        ),
       ),
     );
   }

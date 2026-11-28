@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/widgets/copyright_banner.dart';
+import '../../../../app/widgets/responsive.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../view_models/product_view_model.dart';
 import '../widgets/inactive_product_list_item.dart';
@@ -59,31 +60,25 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           ),
         ],
       ),
-      body: Row(
-        children: [
-          const VerticalDivider(width: 1, thickness: 1),
-          if (!_showInactive && productsAsync.asData != null) ...[
-            ProductCategoryPane(productState: productsAsync.asData!.value),
-            const VerticalDivider(width: 1, thickness: 1),
-          ],
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(context, productsAsync.asData?.value),
-                  const SizedBox(height: 16),
-                  _buildSearchAndFilterRow(ref),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: _buildProductBody(context, ref, productsAsync),
-                  ),
-                ],
-              ),
+      body: ScrollWhenShort(
+        child: SidePaneLayout(
+          pane: !_showInactive && productsAsync.asData != null
+              ? ProductCategoryPane(productState: productsAsync.asData!.value)
+              : null,
+          child: Padding(
+            padding: Breakpoints.pagePadding(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildHeader(context, productsAsync.asData?.value),
+                const SizedBox(height: 16),
+                _buildSearchAndFilterRow(ref),
+                const SizedBox(height: 16),
+                Expanded(child: _buildProductBody(context, ref, productsAsync)),
+              ],
             ),
           ),
-        ],
+        ),
       ),
       bottomNavigationBar: const CopyrightBanner(),
     );
@@ -96,24 +91,28 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               ? productState.inactiveProducts.length
               : productState.products.length);
 
-    return Row(
+    // Wrap: the "Add product" button moves under the title when the screen
+    // (or large text) leaves no room beside it.
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 16,
+      runSpacing: 8,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Product catalog',
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            if (productCount != null)
               Text(
-                'Product catalog',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                '$productCount products',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
-              if (productCount != null)
-                Text(
-                  '$productCount products',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-            ],
-          ),
+          ],
         ),
         if (ref.watch(canProvider(Permission.manageProducts)))
           FilledButton.icon(

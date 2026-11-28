@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/widgets/responsive.dart';
 import '../../data/product_category_service.dart';
 import '../view_models/product_view_model.dart';
 
@@ -69,6 +70,41 @@ class CategoryNavigationPane extends StatelessWidget {
             .withValues(alpha: 0.5),
         title: Text(label, overflow: TextOverflow.ellipsis),
         onTap: () => onSelected(category),
+      );
+    }
+
+    // Phones: a horizontally scrolling row of chips above the list (use the
+    // pane inside a SidePaneLayout).
+    if (Breakpoints.isCompact(context)) {
+      Widget chip(String label, String? category) {
+        final color = category == null ? null : colorFor?.call(category);
+        return Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ChoiceChip(
+            avatar: color == null
+                ? null
+                : CircleAvatar(radius: 6, backgroundColor: color),
+            label: Text(label),
+            selected: selectedCategory == category,
+            onSelected: (_) => onSelected(category),
+          ),
+        );
+      }
+
+      return Semantics(
+        container: true,
+        label: 'Categories',
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            children: [
+              chip('All ($totalItems)', null),
+              for (final category in categories)
+                chip('$category (${categoryCounts[category] ?? 0})', category),
+            ],
+          ),
+        ),
       );
     }
 

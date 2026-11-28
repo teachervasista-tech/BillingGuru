@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/widgets/copyright_banner.dart';
+import '../../../../app/widgets/responsive.dart';
 import '../../../products/presentation/widgets/product_category_pane.dart';
 import '../view_models/inventory_view_model.dart';
 import '../widgets/inventory_list_item.dart';
@@ -99,9 +100,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           ),
         ],
       ),
-      body: Row(
-        children: [
-          Consumer(
+      body: ScrollWhenShort(
+        child: SidePaneLayout(
+          pane: Consumer(
             builder: (context, ref, child) {
               final state = ref.watch(inventoryViewModelProvider).value;
               return CategoryNavigationPane(
@@ -114,10 +115,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               );
             },
           ),
-          const VerticalDivider(width: 1, thickness: 1),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
+          child: Builder(
+            builder: (context) => Padding(
+              padding: Breakpoints.pagePadding(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -132,22 +132,23 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             );
                       final itemCount = state?.items.length ?? 0;
 
-                      return Row(
+                      // Wrap: the summary cards move under the title on
+                      // phones and with large text.
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Expanded(
-                            child: Text(
-                              'Inventory management',
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                            ),
+                          Text(
+                            'Inventory management',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.bold),
                           ),
-                          const SizedBox(width: 12),
                           _InventorySummaryCard(
                             label: 'Items',
                             value: '$itemCount',
                             icon: Icons.inventory_2_outlined,
                           ),
-                          const SizedBox(width: 12),
                           _InventorySummaryCard(
                             label: 'Total stock',
                             value: '$totalStock',
@@ -163,39 +164,22 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       final state = ref.watch(inventoryViewModelProvider).value;
                       final lowStockOnly = state?.lowStockOnly ?? false;
 
-                      return TextField(
+                      final search = TextField(
                         controller: _searchController,
                         decoration: InputDecoration(
                           labelText: 'Search inventory',
                           hintText: 'Search by name or barcode',
                           prefixIcon: const Icon(Icons.search),
-                          suffixIcon: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Low stock only',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                              Switch(
-                                value: lowStockOnly,
-                                onChanged: (value) {
-                                  ref
-                                      .read(inventoryViewModelProvider.notifier)
-                                      .setLowStockOnly(value);
-                                },
-                              ),
-                              IconButton(
-                                tooltip: 'Clear search',
-                                icon: const Icon(Icons.clear),
-                                onPressed: () {
-                                  _searchController.clear();
+                          suffixIcon: IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchController.clear();
 
-                                  ref
-                                      .read(inventoryViewModelProvider.notifier)
-                                      .search('');
-                                },
-                              ),
-                            ],
+                              ref
+                                  .read(inventoryViewModelProvider.notifier)
+                                  .search('');
+                            },
                           ),
                         ),
                         onChanged: (value) {
@@ -203,6 +187,32 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               .read(inventoryViewModelProvider.notifier)
                               .search(value);
                         },
+                      );
+                      // A labelled chip instead of a bare switch inside the
+                      // search box: fits phones and reads well to TalkBack.
+                      final lowStock = FilterChip(
+                        label: const Text('Low stock only'),
+                        selected: lowStockOnly,
+                        onSelected: (value) => ref
+                            .read(inventoryViewModelProvider.notifier)
+                            .setLowStockOnly(value),
+                      );
+                      if (Breakpoints.isCompactOrLargeText(context)) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            search,
+                            const SizedBox(height: 8),
+                            lowStock,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: search),
+                          const SizedBox(width: 16),
+                          lowStock,
+                        ],
                       );
                     },
                   ),
@@ -263,7 +273,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
               ),
             ),
           ),
-        ],
+        ),
       ),
       bottomNavigationBar: const CopyrightBanner(),
     );

@@ -9,10 +9,9 @@ class ReportsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Reports')),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: const [ReportsDashboardSection(showTitle: false)],
-      ),
+      // The section is its own scrolling list; nesting it in another ListView
+      // gave it unbounded height and the screen failed to render.
+      body: const ReportsDashboardSection(showTitle: false),
     );
   }
 }

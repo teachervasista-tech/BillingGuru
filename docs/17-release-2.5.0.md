@@ -30,9 +30,29 @@ Release date: 2026-11-28 · Packages: `BillingGuru-2.5.0-windows-x64-2026-11-28.
 - The camera (for barcode scanning) is optional, so the app also installs on
   devices without one.
 
+### Phone and tablet layouts, accessibility
+
+- **PoS on phones:** products and categories use the full screen; a
+  **View cart · total** bar at the bottom opens the cart (customer, totals,
+  Checkout). Tablets keep the side-by-side cart.
+- Categories (PoS, Products, Inventory) become a scrolling row of chips on
+  phones.
+- Customers: on phones the list fills the screen and a customer's details
+  open as their own page.
+- Expenses: totals on top, **Spend by category** in a sheet on phones.
+- Inventory: stock level shown under each item on phones; **Low stock only**
+  is a labelled chip.
+- Works with Android's largest font size: screens scroll instead of cutting
+  off text, and controls stack instead of overlapping.
+- All controls meet the 48 dp touch-target and labelling guidelines.
+- Sign-in: "Enter your username." disappears as soon as you type.
+
 ### Windows
 
-- No changes in behaviour.
+- **Reports** screen fixed: it did not display (shared bug, also on
+  Android).
+- Sign-in message fix as above. Otherwise unchanged: the phone layouts only
+  apply to narrow windows or very large text.
 
 ## Technical
 
