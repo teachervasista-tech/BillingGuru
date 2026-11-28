@@ -79,10 +79,12 @@ class CartSummary extends ConsumerWidget {
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Cart: '
-                  '${cartViewModel.itemCount} item(s)',
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    'Cart: '
+                    '${cartViewModel.itemCount} item(s)',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
               ],
             ),
@@ -194,7 +196,16 @@ class _SummaryRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),
-          Text(value, style: style),
+          const SizedBox(width: 8),
+          // The amount wins over the label; scales down rather than clip.
+          Flexible(
+            flex: 2,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(value, style: style),
+            ),
+          ),
         ],
       ),
     );

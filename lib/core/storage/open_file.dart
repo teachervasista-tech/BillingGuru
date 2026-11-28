@@ -1,10 +1,16 @@
 import 'dart:io';
 
-/// Opens [path] with the operating system's default application.
+import '../config/app_platform.dart';
+import 'save_file.dart';
+
+/// Opens [path] with the operating system's default application. On
+/// Android/iOS the share sheet is shown, which lists viewer apps.
 Future<bool> openWithSystem(String path) async {
   if (!await File(path).exists()) return false;
   try {
-    if (Platform.isWindows) {
+    if (AppPlatform.isMobile) {
+      return await shareFileForViewing(path);
+    } else if (Platform.isWindows) {
       await Process.start('explorer', [path]);
     } else if (Platform.isMacOS) {
       await Process.start('open', [path]);

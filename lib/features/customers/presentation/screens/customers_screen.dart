@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/widgets/copyright_banner.dart';
+import '../../../../app/widgets/responsive.dart';
 import '../../../../core/currency/currency_formatter.dart';
 import '../../../../core/currency/currency_provider.dart';
 import '../../../sales/presentation/screens/sales_history_screen.dart';
@@ -40,69 +41,108 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
         icon: const Icon(Icons.person_add_alt),
         label: const Text('Add customer'),
       ),
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 360,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  TextField(
-                    decoration: const InputDecoration(
-                      labelText: 'Search customers',
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                    onChanged: ref.read(customerSearchProvider.notifier).set,
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: customersAsync.when(
-                      loading: () =>
-                          const Center(child: CircularProgressIndicator()),
-                      error: (error, _) => Center(child: Text('$error')),
-                      data: (list) => list.isEmpty
-                          ? const Center(child: Text('No customers yet.'))
-                          : ListView.builder(
-                              itemCount: list.length,
-                              itemBuilder: (context, index) {
-                                final customer = list[index];
-                                return ListTile(
-                                  selected: customer.id == _selectedId,
-                                  leading: CircleAvatar(
-                                    child: Text(
-                                      customer.name.characters.first
-                                          .toUpperCase(),
-                                    ),
-                                  ),
-                                  title: Text(customer.name),
-                                  subtitle: customer.contactLine.isEmpty
-                                      ? null
-                                      : Text(customer.contactLine),
-                                  onTap: () =>
-                                      setState(() => _selectedId = customer.id),
-                                );
-                              },
-                            ),
-                    ),
-                  ),
-                ],
+      body: _MasterDetail(
+        list: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Search customers',
+                  prefixIcon: Icon(Icons.search),
+                ),
+                onChanged: ref.read(customerSearchProvider.notifier).set,
               ),
-            ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: customersAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => Center(child: Text('$error')),
+                  data: (list) => list.isEmpty
+                      ? const Center(child: Text('No customers yet.'))
+                      : ListView.builder(
+                          // Room for the "Add customer" button.
+                          padding: const EdgeInsets.only(bottom: 88),
+                          itemCount: list.length,
+                          itemBuilder: (context, index) {
+                            final customer = list[index];
+                            return ListTile(
+                              selected: customer.id == _selectedId,
+                              leading: CircleAvatar(
+                                child: Text(
+                                  customer.name.characters.first.toUpperCase(),
+                                ),
+                              ),
+                              title: Text(customer.name),
+                              subtitle: customer.contactLine.isEmpty
+                                  ? null
+                                  : Text(customer.contactLine),
+                              onTap: () => Breakpoints.isCompact(context)
+                                  ? _openDetails(customer.id)
+                                  : setState(() => _selectedId = customer.id),
+                            );
+                          },
+                        ),
+                ),
+              ),
+            ],
           ),
-          const VerticalDivider(width: 1),
-          Expanded(
-            child: selected == null
-                ? const Center(child: Text('Select a customer to see details.'))
-                : _CustomerDetails(
-                    key: ValueKey(selected.id),
-                    customer: selected,
-                    onDeleted: () => setState(() => _selectedId = null),
-                  ),
-          ),
-        ],
+        ),
+        details: selected == null
+            ? const Center(child: Text('Select a customer to see details.'))
+            : _CustomerDetails(
+                key: ValueKey(selected.id),
+                customer: selected,
+                onDeleted: () => setState(() => _selectedId = null),
+              ),
       ),
+    );
+  }
+
+  /// Phones: the customer's details as their own page.
+  void _openDetails(String id) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => Consumer(
+          builder: (context, ref, _) {
+            Customer? customer;
+            for (final c in ref.watch(customersProvider).value ?? const []) {
+              if (c.id == id) customer = c;
+            }
+            return Scaffold(
+              appBar: AppBar(title: Text(customer?.name ?? 'Customer')),
+              body: customer == null
+                  ? const Center(child: Text('Customer not found.'))
+                  : _CustomerDetails(
+                      customer: customer,
+                      onDeleted: () => Navigator.of(pageContext).pop(),
+                    ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// List and details side by side on wide screens; list only on phones.
+class _MasterDetail extends StatelessWidget {
+  const _MasterDetail({required this.list, required this.details});
+
+  final Widget list;
+  final Widget details;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Breakpoints.isCompact(context)) return list;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(width: 360, child: list),
+        const VerticalDivider(width: 1),
+        Expanded(child: details),
+      ],
     );
   }
 }

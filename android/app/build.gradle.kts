@@ -7,10 +7,22 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Upload-key signing for Google Play. android/key.properties (not in git)
+// holds storeFile, storePassword, keyAlias and keyPassword; see
+// docs/18-google-play.md. Without a usable keystore, release builds fall back
+// to the debug key so they still build and run, but Play rejects them.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+val hasUploadKey = keystoreProperties.getProperty("storeFile")
+    ?.let { file(it).exists() } == true
+if (!hasUploadKey) {
+    logger.warn(
+        "WARNING: upload keystore not found (android/key.properties -> storeFile). " +
+            "Release builds are signed with the DEBUG key and cannot be uploaded to Google Play."
+    )
 }
 
 android {
@@ -39,17 +51,29 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties.getProperty("keyAlias")
-            keyPassword = keystoreProperties.getProperty("keyPassword")
-            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
-            storePassword = keystoreProperties.getProperty("storePassword")
+        if (hasUploadKey) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName(if (hasUploadKey) "release" else "debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            // Lets Play Console symbolicate native crashes.
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
         }
     }
 }

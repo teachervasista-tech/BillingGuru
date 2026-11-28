@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +7,9 @@ import '../../../../app/data_refresh.dart';
 import '../../../../app/widgets/section_card.dart';
 import '../../../../core/backup/backup_providers.dart';
 import '../../../../core/config/app_info.dart';
+import '../../../../core/config/app_platform.dart';
 import '../../../../core/database/database_provider.dart';
+import '../../../../core/storage/save_file.dart';
 import '../../../auth/presentation/auth_providers.dart';
 
 export '../../../../core/backup/backup_providers.dart';
@@ -73,16 +73,13 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
 
   Future<void> _saveCopyAs() => _run(() async {
     final stamp = DateFormat('yyyyMMdd-HHmm').format(DateTime.now());
-    final location = await getSaveLocation(
+    final message = await saveOrShareFile(
       suggestedName: 'billing-guru-backup-$stamp.zip',
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'Backup', extensions: ['zip']),
-      ],
+      typeGroup: const XTypeGroup(label: 'Backup', extensions: ['zip']),
+      mimeType: 'application/zip',
+      bytes: () => ref.read(backupServiceProvider).createArchive(),
     );
-    if (location == null) return;
-    final bytes = await ref.read(backupServiceProvider).createArchive();
-    await File(location.path).writeAsBytes(bytes, flush: true);
-    _message('Backup saved to ${location.path}');
+    if (message != null) _message(message);
   });
 
   Future<void> _restore() => _run(() async {
@@ -139,26 +136,32 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
     final textTheme = Theme.of(context).textTheme;
     final folder = status?.folder ?? defaultFolder;
     final lastAt = status?.lastAt;
+    final mobile = AppPlatform.isMobile;
 
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(mobile ? 12 : 24),
       children: [
         SectionCard(
           title: 'Automatic backup',
-          description:
-              'A backup of all data (products, sales, expenses, customers, '
-              'settings, images and receipts) is made every day when the app '
-              'starts and again when it is closed. The last 30 days are kept. '
-              'Choose a folder on a USB drive, network drive or a cloud-synced '
-              'folder (OneDrive, Google Drive) so the data survives if this '
-              'computer fails.',
+          description: mobile
+              ? 'A backup of all data (products, sales, expenses, customers, '
+                    'settings, images and receipts) is made every day when the '
+                    'app starts and when you leave it. The last 30 days are '
+                    'kept on this device. Use "Save backup as" below to keep a '
+                    'copy in Google Drive or on another device.'
+              : 'A backup of all data (products, sales, expenses, customers, '
+                    'settings, images and receipts) is made every day when the '
+                    'app starts and again when it is closed. The last 30 days '
+                    'are kept. Choose a folder on a USB drive, network drive or '
+                    'a cloud-synced folder (OneDrive, Google Drive) so the data '
+                    'survives if this computer fails.',
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Backup folder', style: textTheme.labelLarge),
               const SizedBox(height: 4),
               SelectableText(folder ?? '…', key: const Key('backupFolder')),
-              if (status?.folder == null) ...[
+              if (status?.folder == null && !mobile) ...[
                 const SizedBox(height: 4),
                 Text(
                   'This folder is on this computer. Choose a USB, network or '
@@ -199,7 +202,9 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
                     icon: const Icon(Icons.backup_outlined),
                     label: const Text('Back up now'),
                   ),
-                  if (canConfigure) ...[
+                  // Android folder pickers return content:// URIs, not
+                  // paths, so mobile always uses the app's own folder.
+                  if (canConfigure && !mobile) ...[
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _chooseFolder,
                       icon: const Icon(Icons.folder_open_outlined),
@@ -221,7 +226,7 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
           title: 'Save a copy',
           description:
               'Saves a backup .zip file wherever you choose, e.g. to move the '
-              'data to a new computer.',
+              'data to a new ${AppPlatform.deviceNoun}.',
           child: Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(

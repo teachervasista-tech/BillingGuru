@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/widgets/copyright_banner.dart';
+import '../../../../app/widgets/responsive.dart';
 import '../../../../app/widgets/period_dropdown.dart';
 import '../../../../core/currency/currency_formatter.dart';
 import '../../../../core/currency/currency_provider.dart';
@@ -33,7 +34,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
   Future<void> _export(ExpensesState state) async {
     final messenger = ScaffoldMessenger.of(context);
-    final path = await CsvExport.save(
+    final message = await CsvExport.save(
       suggestedName:
           'expenses-${DateFormat('yyyyMMdd').format(DateTime.now())}.csv',
       rows: [
@@ -60,8 +61,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ],
       ],
     );
-    if (path != null) {
-      messenger.showSnackBar(SnackBar(content: Text('Exported to $path')));
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -70,6 +71,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     final asyncState = ref.watch(expensesViewModelProvider);
     final viewModel = ref.read(expensesViewModelProvider.notifier);
     final currency = ref.watch(currencyProvider);
+    final compact = Breakpoints.isCompact(context);
 
     ref.listen(expensesViewModelProvider, (previous, next) {
       final created = next.value?.recurringCreated ?? 0;
@@ -116,94 +118,156 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         label: const Text('Add expense'),
       ),
       bottomNavigationBar: const CopyrightBanner(),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _search,
-                    decoration: InputDecoration(
-                      labelText: 'Search expenses',
-                      hintText: 'Vendor, note or reference',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _search.clear();
-                          viewModel.search('');
-                        },
+      body: ScrollWhenShort(
+        child: Padding(
+          padding: Breakpoints.pagePadding(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flex(
+                // Phones: period selector under the search box.
+                direction: compact ? Axis.vertical : Axis.horizontal,
+                crossAxisAlignment: compact
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.center,
+                children: [
+                  Flexible(
+                    // Loose flex in a column would need a bounded height.
+                    flex: compact ? 0 : 1,
+                    fit: compact ? FlexFit.loose : FlexFit.tight,
+                    child: TextField(
+                      controller: _search,
+                      decoration: InputDecoration(
+                        labelText: 'Search expenses',
+                        hintText: 'Vendor, note or reference',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _search.clear();
+                            viewModel.search('');
+                          },
+                        ),
                       ),
+                      onChanged: viewModel.search,
                     ),
-                    onChanged: viewModel.search,
                   ),
-                ),
-                const SizedBox(width: 16),
-                PeriodDropdown(
-                  selected: asyncState.value?.period ?? PeriodPreset.month,
-                  onChanged: viewModel.setPeriod,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Expanded(
-              child: asyncState.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (error, _) => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('Unable to load expenses:\n$error'),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: () =>
-                            ref.invalidate(expensesViewModelProvider),
-                        child: const Text('Retry'),
+                  const SizedBox(width: 16, height: 8),
+                  PeriodDropdown(
+                    selected: asyncState.value?.period ?? PeriodPreset.month,
+                    onChanged: viewModel.setPeriod,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: asyncState.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) => Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Unable to load expenses:\n$error'),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () =>
+                              ref.invalidate(expensesViewModelProvider),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  data: (state) {
+                    final total = _TotalCard(
+                      label: state.categoryId == null
+                          ? 'Total spent'
+                          : 'Spent on '
+                                '${state.categoryById(state.categoryId!)?.name ?? ''}',
+                      amount: CurrencyFormatter.formatCents(
+                        state.totalCents,
+                        currency: currency,
                       ),
-                    ],
-                  ),
-                ),
-                data: (state) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 3, child: _ExpenseList(state: state)),
-                    const SizedBox(width: 16),
-                    SizedBox(
-                      width: 340,
-                      child: ListView(
+                      count: state.expenses.length,
+                      overBudget: state.overBudgetCount,
+                    );
+                    final spend = CategorySpendCard(
+                      spend: state.spend,
+                      selectedCategoryId: state.categoryId,
+                      onCategoryTap: (id) => viewModel.setCategory(
+                        state.categoryId == id ? null : id,
+                      ),
+                    );
+                    // Phones: total on top, spend by category in a sheet.
+                    if (compact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _TotalCard(
-                            label: state.categoryId == null
-                                ? 'Total spent'
-                                : 'Spent on '
-                                      '${state.categoryById(state.categoryId!)?.name ?? ''}',
-                            amount: CurrencyFormatter.formatCents(
-                              state.totalCents,
-                              currency: currency,
+                          total,
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => showModalBottomSheet<void>(
+                                context: context,
+                                isScrollControlled: true,
+                                useSafeArea: true,
+                                showDragHandle: true,
+                                builder: (_) => Consumer(
+                                  builder: (context, ref, _) {
+                                    final s = ref
+                                        .watch(expensesViewModelProvider)
+                                        .value;
+                                    return ListView(
+                                      shrinkWrap: true,
+                                      padding: const EdgeInsets.all(12),
+                                      children: [
+                                        if (s != null)
+                                          CategorySpendCard(
+                                            spend: s.spend,
+                                            selectedCategoryId: s.categoryId,
+                                            onCategoryTap: (id) {
+                                              viewModel.setCategory(
+                                                s.categoryId == id ? null : id,
+                                              );
+                                              Navigator.pop(context);
+                                            },
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                              ),
+                              icon: const Icon(Icons.pie_chart_outline),
+                              label: const Text('Spend by category'),
                             ),
-                            count: state.expenses.length,
-                            overBudget: state.overBudgetCount,
                           ),
-                          const SizedBox(height: 12),
-                          CategorySpendCard(
-                            spend: state.spend,
-                            selectedCategoryId: state.categoryId,
-                            onCategoryTap: (id) => viewModel.setCategory(
-                              state.categoryId == id ? null : id,
-                            ),
-                          ),
+                          Expanded(child: _ExpenseList(state: state)),
                         ],
-                      ),
-                    ),
-                  ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 3, child: _ExpenseList(state: state)),
+                        const SizedBox(width: 16),
+                        SizedBox(
+                          width: 340,
+                          child: ListView(
+                            children: [
+                              total,
+                              const SizedBox(height: 12),
+                              spend,
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

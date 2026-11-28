@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +8,7 @@ import 'app/auto_backup_on_exit.dart';
 import 'app/theme.dart';
 import 'core/backup/backup_providers.dart';
 import 'core/config/app_features.dart';
+import 'core/config/app_platform.dart';
 import 'core/database/app_database.dart';
 import 'core/database/database_initializer.dart';
 import 'core/printing/receipt_template_provider.dart';
@@ -25,8 +25,9 @@ Future<void> main() async {
   await initializeDatabase();
   final db = await AppDatabase.instance.database;
 
-  // Offline license check (desktop/mobile only; web has no machine ID).
-  if (!kIsWeb) {
+  // Keygen license check: desktop only. The Google Play build is a paid app,
+  // so Play handles the purchase (Play policy forbids outside license keys).
+  if (AppPlatform.usesKeygenLicense) {
     LicenseGuard.service = await createLicenseService(
       database: db,
       databasePath: await AppDatabase.instance.databasePath,

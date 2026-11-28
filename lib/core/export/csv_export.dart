@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+
+import '../storage/save_file.dart';
 
 /// Minimal RFC 4180 CSV writer (opens in Excel / LibreOffice).
 class CsvExport {
@@ -21,27 +22,19 @@ class CsvExport {
     return rows.map((row) => row.map(cell).join(',')).join('\r\n');
   }
 
-  /// Asks where to save and writes [rows]; returns the path or null when
-  /// cancelled. A UTF-8 BOM is added so Excel detects the encoding.
+  /// Asks where to save (desktop) or opens the share sheet (mobile) and
+  /// writes [rows]. Returns a snackbar message, or null when cancelled.
+  /// A UTF-8 BOM is added so Excel detects the encoding.
   static Future<String?> save({
     required String suggestedName,
     required List<List<Object?>> rows,
-  }) async {
-    final location = await getSaveLocation(
+  }) {
+    return saveOrShareFile(
       suggestedName: suggestedName,
-      acceptedTypeGroups: const [
-        XTypeGroup(label: 'CSV', extensions: ['csv']),
-      ],
+      typeGroup: const XTypeGroup(label: 'CSV', extensions: ['csv']),
+      mimeType: 'text/csv',
+      bytes: () async => [0xEF, 0xBB, 0xBF, ...utf8.encode(encode(rows))],
     );
-    if (location == null) return null;
-    final file = File(location.path);
-    await file.writeAsBytes([
-      0xEF,
-      0xBB,
-      0xBF,
-      ...utf8.encode(encode(rows)),
-    ], flush: true);
-    return file.path;
   }
 
   /// Plain decimal amount for spreadsheets (no currency symbol).

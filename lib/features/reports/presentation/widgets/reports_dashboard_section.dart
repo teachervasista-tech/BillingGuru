@@ -62,10 +62,11 @@ class _ReportsDashboardSectionState
         );
       },
       data: (report) {
+        final compactPadding = MediaQuery.sizeOf(context).width < 600;
         return ListView(
           key: const PageStorageKey<String>('dashboard-reports'),
           physics: const ClampingScrollPhysics(),
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(compactPadding ? 12 : 24),
           children: [
             if (widget.showTitle) ...[
               Text(
@@ -151,19 +152,23 @@ class _ReportFilterSegmentedButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<ReportPeriodType>(
-      segments: [
-        for (final type in ReportPeriodType.values)
-          ButtonSegment(value: type, label: Text(type.label)),
-      ],
-      selected: {selectedType},
-      onSelectionChanged: (selected) {
-        if (selected.isEmpty) {
-          return;
-        }
+    // Scrolls sideways when the periods don't fit (phones, large text).
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SegmentedButton<ReportPeriodType>(
+        segments: [
+          for (final type in ReportPeriodType.values)
+            ButtonSegment(value: type, label: Text(type.label)),
+        ],
+        selected: {selectedType},
+        onSelectionChanged: (selected) {
+          if (selected.isEmpty) {
+            return;
+          }
 
-        onTypeChanged(selected.first);
-      },
+          onTypeChanged(selected.first);
+        },
+      ),
     );
   }
 }

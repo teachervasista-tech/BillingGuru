@@ -133,6 +133,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           : null,
       child: Form(
         key: _formKey,
+        // Clears "Enter your username." as soon as the user types.
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: AutofillGroup(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -256,6 +258,7 @@ class _RequiredPasswordChangeScreenState
           'be recovered.',
       child: Form(
         key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

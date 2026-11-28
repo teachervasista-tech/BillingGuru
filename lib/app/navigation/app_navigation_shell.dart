@@ -12,6 +12,9 @@ class AppNavigationShell extends ConsumerWidget {
 
   final Widget child;
 
+  /// Below this width the bottom navigation bar is used.
+  static const compactWidth = 600.0;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final features = ref.watch(appFeaturesProvider);
@@ -26,6 +29,11 @@ class AppNavigationShell extends ConsumerWidget {
     final index = items.indexWhere((item) => item.matches(currentPath));
 
     final theme = Theme.of(context);
+
+    // Phones (and very narrow desktop windows): bottom bar instead of rail.
+    if (MediaQuery.sizeOf(context).width < compactWidth && items.length >= 2) {
+      return _CompactShell(items: items, index: index, child: child);
+    }
 
     // NavigationRail needs two or more destinations; a lone module (e.g.
     // Settings for the installer with Home off) is shown as a single item.
@@ -103,6 +111,93 @@ class AppNavigationShell extends ConsumerWidget {
           const VerticalDivider(width: 1),
           Expanded(child: child),
         ],
+      ),
+    );
+  }
+}
+
+/// Phone layout: the first four modules in a bottom [NavigationBar]; the rest
+/// and the signed-in user's menu are under "More".
+class _CompactShell extends StatelessWidget {
+  const _CompactShell({
+    required this.items,
+    required this.index,
+    required this.child,
+  });
+
+  final List<AppModule> items;
+  final int index;
+  final Widget child;
+
+  static const _maxPrimary = 4;
+
+  @override
+  Widget build(BuildContext context) {
+    final overflow = items.length > _maxPrimary + 1;
+    final primary = overflow ? items.take(_maxPrimary).toList() : items;
+    final more = overflow ? items.skip(_maxPrimary).toList() : <AppModule>[];
+    final selected = index < 0
+        ? 0
+        : index < primary.length
+        ? index
+        : primary.length; // a module under "More"
+
+    return Scaffold(
+      body: child,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selected,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        onDestinationSelected: (i) {
+          if (i < primary.length) {
+            context.go(primary[i].route);
+          } else {
+            _showMore(context, more);
+          }
+        },
+        destinations: [
+          for (final item in primary)
+            NavigationDestination(
+              icon: item.icon,
+              selectedIcon: item.selectedIcon,
+              label: item.label,
+            ),
+          if (overflow)
+            const NavigationDestination(
+              icon: Icon(Icons.more_horiz),
+              label: 'More',
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _showMore(BuildContext context, List<AppModule> more) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final item in more)
+              ListTile(
+                leading: item.icon,
+                title: Text(item.label),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  context.go(item.route);
+                },
+              ),
+            const Divider(),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: UserMenuButton(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

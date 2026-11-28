@@ -91,7 +91,10 @@ void main() {
   testWidgets('disabling a module hides it from the navigation rail', (
     tester,
   ) async {
+    // Desktop-width window (1400 logical px): navigation rail, not the
+    // phone bottom bar.
     tester.view.physicalSize = const Size(1400, 2400);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final container = await createTestContainer(user: testAdmin);
     addTearDown(container.dispose);

@@ -5,6 +5,7 @@ import 'package:billing_guru/features/auth/presentation/auth_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/widgets/responsive.dart';
 import '../../data/models/inventory_item.dart';
 import '../view_models/inventory_view_model.dart';
 import 'stock_adjustment_dialog.dart';
@@ -19,6 +20,8 @@ class InventoryListItem extends ConsumerWidget {
     final isLowStock = item.isLowStock(
       threshold: ref.watch(lowStockThresholdProvider),
     );
+    // Narrow screens or large text: no room for a wide trailing column.
+    final compact = Breakpoints.isCompactOrLargeText(context);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -34,46 +37,72 @@ class InventoryListItem extends ConsumerWidget {
           item.name,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Text(
-          'Barcode: ${item.barcode}\n'
-          'Price: ${formatMoney(ref, item.priceCents)}'
-          '${item.costPriceCents > 0 ? '  ·  Cost: ${formatMoney(ref, item.costPriceCents)}' : ''}',
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Barcode: ${item.barcode}\n'
+              'Price: ${formatMoney(ref, item.priceCents)}'
+              '${item.costPriceCents > 0 ? '  ·  Cost: ${formatMoney(ref, item.costPriceCents)}' : ''}',
+            ),
+            // Phones: stock level here instead of a wide trailing column.
+            if (compact)
+              Text(
+                'Stock: ${item.stockQuantity} · '
+                '${isLowStock ? 'Low stock' : 'In stock'}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: isLowStock
+                      ? Colors.red.shade800
+                      : Colors.green.shade800,
+                ),
+              ),
+          ],
         ),
         isThreeLine: true,
-        trailing: SizedBox(
-          width: 190,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${item.stockQuantity}',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: isLowStock ? Colors.red : Colors.green,
+        trailing: compact
+            ? (ref.watch(canProvider(Permission.manageProducts))
+                  ? IconButton(
+                      tooltip: 'Adjust stock',
+                      icon: const Icon(Icons.tune),
+                      onPressed: () => _adjustStock(context, ref),
+                    )
+                  : null)
+            : SizedBox(
+                width: 190,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${item.stockQuantity}',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: isLowStock ? Colors.red : Colors.green,
+                              ),
+                        ),
+                        Text(
+                          isLowStock ? 'Low stock' : 'In stock',
+                          style: TextStyle(
+                            color: isLowStock ? Colors.red : Colors.green,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  Text(
-                    isLowStock ? 'Low stock' : 'In stock',
-                    style: TextStyle(
-                      color: isLowStock ? Colors.red : Colors.green,
-                    ),
-                  ),
-                ],
-              ),
-              if (ref.watch(canProvider(Permission.manageProducts)))
-                IconButton(
-                  tooltip: 'Adjust stock',
-                  icon: const Icon(Icons.tune),
-                  onPressed: () {
-                    _adjustStock(context, ref);
-                  },
+                    if (ref.watch(canProvider(Permission.manageProducts)))
+                      IconButton(
+                        tooltip: 'Adjust stock',
+                        icon: const Icon(Icons.tune),
+                        onPressed: () {
+                          _adjustStock(context, ref);
+                        },
+                      ),
+                  ],
                 ),
-            ],
-          ),
-        ),
+              ),
       ),
     );
   }
