@@ -1,47 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:license_core/license_core.dart';
-
 import 'license_screen.dart';
+import 'license_service.dart';
+import 'license_state.dart';
 
-/// Gives every screen access to the license state:
-///   if (LicenseScope.of(context).state.readOnly) { ... block saving ... }
-class LicenseScope extends InheritedWidget {
-  const LicenseScope({
-    super.key,
-    required this.service,
-    required this.state,
-    required super.child,
-  });
-
-  final LicenseService service;
-  final LicenseState state;
-
-  static LicenseScope of(BuildContext context) {
-    final s = context.dependOnInheritedWidgetOfExactType<LicenseScope>();
-    assert(s != null, 'Wrap your app with LicenseGate (MaterialApp.builder).');
-    return s!;
-  }
-
-  /// Use before any create/edit/delete action.
-  static bool canEdit(BuildContext context) => of(context).state.fullAccess;
-
-  @override
-  bool updateShouldNotify(LicenseScope old) => old.state != state;
-}
-
-/// Put this in MaterialApp.builder:
-///
-///   MaterialApp(
-///     navigatorKey: navKey,
-///     builder: (context, child) =>
-///         LicenseGate(service: licenseService, navigatorKey: navKey, child: child!),
-///     home: const HomeScreen(),
-///   )
+/// Used from MaterialApp.builder (see `BillingGuru._gate`).
 ///
 /// - Not activated / invalid / clock changed: shows only the license screen.
-/// - Active: shows your app.
-/// - Expiring soon / grace / expired: shows your app with a renewal banner.
-///   When expired, `LicenseScope.canEdit(context)` is false (read-only).
+/// - Active: shows the app.
+/// - Expiring soon / grace / expired: shows the app with a renewal banner.
+///   When expired, `LicenseGuard` makes the data services read-only.
 class LicenseGate extends StatelessWidget {
   const LicenseGate({
     super.key,
@@ -70,34 +37,26 @@ class LicenseGate extends StatelessWidget {
 
         if (!state.fullAccess && !state.readOnly) {
           // Own navigator so dialogs work on the license screen.
-          return LicenseScope(
-            service: service,
-            state: state,
-            child: Navigator(
-              onGenerateRoute: (_) => MaterialPageRoute(
-                builder: (_) => LicenseScreen(service: service),
-              ),
+          return Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute(
+              builder: (_) => LicenseScreen(service: service),
             ),
           );
         }
 
-        return LicenseScope(
-          service: service,
-          state: state,
-          child: Column(
-            children: [
-              if (state.showRenewalBanner)
-                _RenewalBanner(
-                  state: state,
-                  onOpen: () => navigatorKey.currentState?.push(
-                    MaterialPageRoute(
-                      builder: (_) => LicenseScreen(service: service),
-                    ),
+        return Column(
+          children: [
+            if (state.showRenewalBanner)
+              _RenewalBanner(
+                state: state,
+                onOpen: () => navigatorKey.currentState?.push(
+                  MaterialPageRoute(
+                    builder: (_) => LicenseScreen(service: service),
                   ),
                 ),
-              Expanded(child: child),
-            ],
-          ),
+              ),
+            Expanded(child: child),
+          ],
         );
       },
     );

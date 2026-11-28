@@ -1,12 +1,17 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:license_core/license_core.dart';
 
+import 'keygen_client.dart';
 import 'license_config.dart';
+import 'license_service.dart';
+import 'license_state.dart';
+import 'machine_file.dart';
+import 'machine_fingerprint.dart';
 
-/// Shows license status and the Machine ID, saves the activation request to
-/// a pen drive, and imports `.license` files.
+/// Shows license status and the Machine ID, activates online with a Keygen
+/// license key, imports machine files for offline activation, and checks
+/// Keygen for renewals.
 class LicenseScreen extends StatefulWidget {
   const LicenseScreen({super.key, required this.service});
 
@@ -17,6 +22,7 @@ class LicenseScreen extends StatefulWidget {
 }
 
 class _LicenseScreenState extends State<LicenseScreen> {
+  final _keyCtrl = TextEditingController();
   String? _fingerprint;
   String? _fingerprintError;
   String? _note;
@@ -36,6 +42,15 @@ class _LicenseScreenState extends State<LicenseScreen> {
         if (mounted) setState(() => _fingerprintError = '$e');
       },
     );
+    _svc.storedLicenseKey().then((k) {
+      if (mounted && k != null && _keyCtrl.text.isEmpty) _keyCtrl.text = k;
+    });
+  }
+
+  @override
+  void dispose() {
+    _keyCtrl.dispose();
+    super.dispose();
   }
 
   void _say(String msg, {bool error = false}) {
@@ -47,11 +62,18 @@ class _LicenseScreenState extends State<LicenseScreen> {
   }
 
   Future<void> _run(Future<void> Function() job) async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _note = null;
+    });
     try {
       await job();
-    } on LicenseFileException catch (e) {
+    } on MachineFileException catch (e) {
       _say(e.message, error: true);
+    } on KeygenApiException catch (e) {
+      _say(e.message, error: true);
+    } on KeygenOfflineException catch (e) {
+      _say('$e', error: true);
     } catch (e) {
       _say('Something went wrong: $e', error: true);
     } finally {
@@ -59,35 +81,44 @@ class _LicenseScreenState extends State<LicenseScreen> {
     }
   }
 
-  Future<void> _saveRequest() => _run(() async {
-    final dir = await getDirectoryPath(
-      confirmButtonText: 'Save activation request here',
-    );
-    if (dir == null) return;
-    final f = await _svc.saveActivationRequest(dir);
-    _say('Saved: ${f.path}\nTake this file to the licensing laptop.');
+  void _report(LicenseState s, String ok) =>
+      _say(s.fullAccess ? '$ok ${s.message}' : s.message, error: !s.fullAccess);
+
+  Future<void> _activate() => _run(() async {
+    final s = await _svc.activateOnline(_keyCtrl.text);
+    _report(s, 'Activated.');
+  });
+
+  Future<void> _sync() => _run(() async {
+    final s = await _svc.syncOnline(interactive: true);
+    if (s != null) _report(s, 'License refreshed.');
   });
 
   Future<void> _import() => _run(() async {
     final picked = await openFile(
       confirmButtonText: 'Import',
       acceptedTypeGroups: const [
-        XTypeGroup(label: 'License file', extensions: ['license', 'lic']),
+        XTypeGroup(label: 'Machine file', extensions: ['lic', 'txt']),
       ],
     );
     final path = picked?.path;
     if (path == null) return;
 
-    String? key;
-    if (path.toLowerCase().endsWith('.lic')) {
-      key = await _askForKey();
-      if (key == null) return;
+    final typed = _keyCtrl.text.trim();
+    try {
+      final s = await _svc.importMachineFile(
+        path,
+        licenseKey: typed.isEmpty ? null : typed,
+      );
+      _report(s, 'Machine file imported.');
+    } on MachineFileException catch (e) {
+      if (e.code != 'LICENSE_KEY_REQUIRED') rethrow;
+      final key = await _askForKey();
+      if (key == null || key.isEmpty) return;
+      _keyCtrl.text = key;
+      final s = await _svc.importMachineFile(path, licenseKey: key);
+      _report(s, 'Machine file imported.');
     }
-    final s = await _svc.importFromPath(path, licenseKey: key);
-    _say(
-      s.fullAccess ? 'License imported. ${s.message}' : s.message,
-      error: !s.fullAccess,
-    );
   });
 
   Future<String?> _askForKey() {
@@ -99,7 +130,9 @@ class _LicenseScreenState extends State<LicenseScreen> {
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'XXXXXX-XXXXXX-...'),
+          decoration: const InputDecoration(
+            hintText: 'The license key from Keygen',
+          ),
         ),
         actions: [
           TextButton(
@@ -117,6 +150,8 @@ class _LicenseScreenState extends State<LicenseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final online = _svc.canActivateOnline;
     return StreamBuilder<LicenseState>(
       stream: _svc.changes,
       initialData: _svc.state,
@@ -135,10 +170,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                 children: [
                   if (state != null) _StatusCard(state: state),
                   const SizedBox(height: 24),
-                  Text(
-                    'Machine ID',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  Text('Machine ID', style: text.titleMedium),
                   const SizedBox(height: 8),
                   if (_fingerprintError != null)
                     Text(
@@ -151,11 +183,11 @@ class _LicenseScreenState extends State<LicenseScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            HardwareId.display(_fingerprint!),
+                          child: SelectableText(
+                            displayFingerprint(_fingerprint!),
                             style: const TextStyle(
                               fontFamily: 'monospace',
-                              fontSize: 16,
+                              fontSize: 14,
                             ),
                           ),
                         ),
@@ -164,7 +196,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                             Clipboard.setData(
                               ClipboardData(text: _fingerprint!),
                             );
-                            _say('Full Machine ID copied.');
+                            _say('Machine ID copied.');
                           },
                           icon: const Icon(Icons.copy),
                           label: const Text('Copy'),
@@ -172,18 +204,46 @@ class _LicenseScreenState extends State<LicenseScreen> {
                       ],
                     ),
                   const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: _busy || _fingerprint == null
-                        ? null
-                        : _saveRequest,
-                    icon: const Icon(Icons.usb),
-                    label: const Text('Save activation request (to pen drive)'),
+                  Text('License key', style: text.titleMedium),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _keyCtrl,
+                    enabled: !_busy,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      hintText: 'The license key from Keygen',
+                    ),
+                    onSubmitted: online && !_busy ? (_) => _activate() : null,
                   ),
                   const SizedBox(height: 12),
+                  if (online) ...[
+                    FilledButton.icon(
+                      onPressed: _busy || _fingerprint == null
+                          ? null
+                          : _activate,
+                      icon: const Icon(Icons.cloud_done),
+                      label: const Text('Activate online'),
+                    ),
+                    const SizedBox(height: 12),
+                    if (state?.hasStoredKey ?? false) ...[
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _sync,
+                        icon: const Icon(Icons.sync),
+                        label: const Text('Check for renewal now'),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ],
                   FilledButton.tonalIcon(
                     onPressed: _busy ? null : _import,
                     icon: const Icon(Icons.file_open),
-                    label: const Text('Import license file'),
+                    label: const Text('Import machine file (offline)'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'No internet? Send the Machine ID to support. You will '
+                    'get a machine file (.lic) made for this computer only.',
+                    style: text.bodySmall,
                   ),
                   if (_busy) ...[
                     const SizedBox(height: 16),
@@ -203,7 +263,7 @@ class _LicenseScreenState extends State<LicenseScreen> {
                   const SizedBox(height: 32),
                   Text(
                     'To renew or for help: $kSupportContact',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: text.bodySmall,
                   ),
                 ],
               ),
@@ -251,7 +311,6 @@ class _StatusCard extends StatelessWidget {
         'Date and time problem',
       ),
     };
-    final f = state.file;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -267,9 +326,9 @@ class _StatusCard extends StatelessWidget {
                   Text(title, style: Theme.of(context).textTheme.titleLarge),
                   const SizedBox(height: 4),
                   Text(state.message),
-                  if (f?.licenseName != null) ...[
+                  if (state.licenseName != null) ...[
                     const SizedBox(height: 8),
-                    Text('Licensed to: ${f!.licenseName}'),
+                    Text('Licensed to: ${state.licenseName}'),
                   ],
                   if (state.errorCode != null)
                     Text(
