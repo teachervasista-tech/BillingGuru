@@ -1,7 +1,7 @@
 # Billing Guru 2.5.0: Release Notes
 
-Release date: 2026-11-28 · Packages: `BillingGuru-2.5.0-windows-x64-2026-11-28.zip`
-(Windows) and `app-release.aab` (Google Play)
+Release date: 2026-11-29 · Packages: `BillingGuru-2.5.0-windows-x64-2026-11-29.zip`
+(Windows) and `BillingGuru-2.5.0-android-2026-11-29.aab` (Google Play)
 
 ## Before you upgrade
 
