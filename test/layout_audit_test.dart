@@ -8,6 +8,8 @@ import 'package:billing_guru/core/config/app_features.dart';
 import 'package:billing_guru/core/settings/app_settings_provider.dart';
 import 'package:billing_guru/core/tax/tax_rate_provider.dart';
 import 'package:billing_guru/core/printing/receipt_template_provider.dart';
+import 'package:billing_guru/features/auth/presentation/screens/login_screen.dart';
+import 'package:billing_guru/features/auth/presentation/screens/registration_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -151,6 +153,59 @@ void main() {
             if (problems.isNotEmpty) {
               fail(problems.toSet().join('\n'));
             }
+          },
+        );
+      }
+
+      // Signed-out screens: first-run registration and sign-in.
+      for (final (name, screen) in const [
+        ('registration', RegistrationScreen()),
+        ('login', LoginScreen()),
+      ]) {
+        testWidgets(
+          '${device.name} @${scale}x $name',
+          variant: TargetPlatformVariant.only(TargetPlatform.android),
+          (tester) async {
+            tester.view.devicePixelRatio = device.dpr;
+            tester.view.physicalSize = device.logicalSize * device.dpr;
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(tester.view.reset);
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            final db = createTestDatabase();
+            final container = await createTestContainer(database: db);
+            addTearDown(() async {
+              container.dispose();
+              await db.close();
+            });
+
+            final problems = <String>[];
+            final previous = FlutterError.onError;
+            FlutterError.onError = (details) =>
+                problems.add(details.exceptionAsString().split('\n').first);
+            try {
+              await tester.pumpWidget(
+                UncontrolledProviderScope(
+                  container: container,
+                  child: MaterialApp(home: screen),
+                ),
+              );
+              await tester.pumpAndSettle();
+              for (final guideline in [
+                androidTapTargetGuideline,
+                labeledTapTargetGuideline,
+                textContrastGuideline,
+              ]) {
+                final result = await guideline.evaluate(tester);
+                if (!result.passed) {
+                  problems.add('A11Y: ${result.reason?.trim()}');
+                }
+              }
+            } finally {
+              FlutterError.onError = previous;
+            }
+            if (problems.isNotEmpty) fail(problems.toSet().join('\n'));
           },
         );
       }

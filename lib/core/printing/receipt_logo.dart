@@ -122,14 +122,20 @@ class ReceiptPreview extends StatelessWidget {
                       const SizedBox.shrink(),
                 ),
               ),
-            Text(
-              receipt,
-              softWrap: false,
-              style: const TextStyle(
-                fontFamily: 'Consolas',
-                fontFamilyFallback: ['Courier New', 'Menlo', 'monospace'],
-                fontSize: 13,
-                height: 1.3,
+            // Shrink the receipt to the available width (phones) so every
+            // column shows instead of the right side being cut off.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topCenter,
+              child: Text(
+                receipt,
+                softWrap: false,
+                style: const TextStyle(
+                  fontFamily: 'Consolas',
+                  fontFamilyFallback: ['Courier New', 'Menlo', 'monospace'],
+                  fontSize: 13,
+                  height: 1.3,
+                ),
               ),
             ),
           ],

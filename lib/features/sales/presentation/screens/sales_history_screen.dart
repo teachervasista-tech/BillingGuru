@@ -63,13 +63,13 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
           ),
         ],
       ),
+      // Same layout as the product catalog: header, search row, card list.
       body: ScrollWhenShort(
         child: Row(
           children: [
-            const VerticalDivider(width: 1, thickness: 1),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(24),
+                padding: Breakpoints.pagePadding(context),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -78,39 +78,14 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
+                    if (salesAsync.value case final state?)
+                      Text(
+                        '${state.sales.length} '
+                        'sale${state.sales.length == 1 ? '' : 's'}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     const SizedBox(height: 16),
-                    TextField(
-                      controller: _searchController,
-                      decoration: InputDecoration(
-                        labelText: 'Search sales',
-                        hintText: 'Search by invoice number',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: IconButton(
-                          tooltip: 'Clear search',
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            _searchController.clear();
-
-                            ref
-                                .read(salesViewModelProvider.notifier)
-                                .clearSearch();
-                          },
-                        ),
-                      ),
-                      onChanged: (value) {
-                        ref.read(salesViewModelProvider.notifier).search(value);
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: PeriodDropdown(
-                        selected: salesAsync.value?.period ?? PeriodPreset.all,
-                        onChanged: (period) => ref
-                            .read(salesViewModelProvider.notifier)
-                            .setPeriod(period),
-                      ),
-                    ),
+                    _buildSearchAndPeriodRow(salesAsync.value?.period),
                     const SizedBox(height: 16),
                     Expanded(
                       child: salesAsync.when(
@@ -141,6 +116,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                                   .loadSales();
                             },
                             child: ListView.builder(
+                              padding: const EdgeInsets.only(right: 16),
                               physics: const AlwaysScrollableScrollPhysics(),
                               itemCount: salesState.sales.length,
                               itemBuilder: (context, index) {
@@ -161,6 +137,57 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
         ),
       ),
       bottomNavigationBar: const CopyrightBanner(),
+    );
+  }
+
+  /// Search box with the period selector beside it; stacked on phones
+  /// (same breakpoint as the product catalog's search row).
+  Widget _buildSearchAndPeriodRow(PeriodPreset? period) {
+    final searchField = TextField(
+      controller: _searchController,
+      decoration: InputDecoration(
+        labelText: 'Search sales',
+        hintText: 'Search by invoice number',
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: IconButton(
+          tooltip: 'Clear search',
+          icon: const Icon(Icons.clear),
+          onPressed: () {
+            _searchController.clear();
+            ref.read(salesViewModelProvider.notifier).clearSearch();
+          },
+        ),
+      ),
+      onChanged: (value) {
+        ref.read(salesViewModelProvider.notifier).search(value);
+      },
+    );
+    final periodDropdown = PeriodDropdown(
+      selected: period ?? PeriodPreset.all,
+      onChanged: (period) =>
+          ref.read(salesViewModelProvider.notifier).setPeriod(period),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 640) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              searchField,
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerLeft, child: periodDropdown),
+            ],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: searchField),
+            const SizedBox(width: 16),
+            periodDropdown,
+          ],
+        );
+      },
     );
   }
 }
@@ -209,60 +236,72 @@ class SaleListTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = ref.watch(currencyProvider);
+    final colorScheme = Theme.of(context).colorScheme;
+    final completed = sale.status == SaleStatus.completed;
 
+    void viewSale() => showDialog<void>(
+      context: context,
+      builder: (dialogContext) => SaleDetailsDialog(sale: sale),
+    );
+
+    // Same card as a product in the product catalog (ProductListItem):
+    // icon on the left, bold title, three detail lines, amount and actions
+    // on the right; tapping the card opens the sale.
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
+        minTileHeight: 88,
+        titleAlignment: ListTileTitleAlignment.center,
+        onTap: viewSale,
+        leading: Container(
+          width: 56,
+          height: 88,
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(Icons.receipt_long, color: colorScheme.onSurfaceVariant),
+        ),
         title: Text(
           sale.invoiceNumber,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            decoration: sale.status == SaleStatus.voided
+                ? TextDecoration.lineThrough
+                : null,
+          ),
         ),
         subtitle: Text(
-          '${formatDate(sale.createdAt)}'
-          '${sale.customerName == null ? '' : '  ·  ${sale.customerName}'}\n'
-          'Payment: ${sale.paymentMethod}'
-          '${sale.status == SaleStatus.completed ? '' : '  ·  ${sale.status.label}'}',
-          style: sale.status == SaleStatus.voided
-              ? const TextStyle(decoration: TextDecoration.lineThrough)
-              : null,
+          'Date: ${formatDate(sale.createdAt)}\n'
+          'Payment: ${sale.paymentMethod}\n'
+          '${completed ? 'Customer: ${sale.customerName ?? 'Walk-in'}' : 'Status: ${sale.status.label}'}',
         ),
         isThreeLine: true,
-        trailing: SizedBox(
-          width: 220,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(
-                CurrencyFormatter.formatCents(
-                  sale.netTotalCents,
-                  currency: currency,
-                ),
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: sale.status == SaleStatus.completed
-                      ? null
-                      : Theme.of(context).colorScheme.error,
-                ),
+        trailing: Wrap(
+          spacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              CurrencyFormatter.formatCents(
+                sale.netTotalCents,
+                currency: currency,
               ),
-              IconButton(
-                tooltip: 'Reprint receipt',
-                icon: const Icon(Icons.print_outlined),
-                onPressed: () => reprintSaleReceipt(context, ref, sale),
+              style: TextStyle(
+                color: completed ? colorScheme.primary : colorScheme.error,
+                fontWeight: FontWeight.bold,
               ),
-              IconButton(
-                tooltip: 'View sale',
-                icon: const Icon(Icons.visibility_outlined),
-                onPressed: () {
-                  showDialog<void>(
-                    context: context,
-                    builder: (dialogContext) {
-                      return SaleDetailsDialog(sale: sale);
-                    },
-                  );
-                },
-              ),
-            ],
-          ),
+            ),
+            IconButton(
+              tooltip: 'Reprint receipt',
+              icon: const Icon(Icons.print_outlined),
+              onPressed: () => reprintSaleReceipt(context, ref, sale),
+            ),
+            IconButton(
+              tooltip: 'View sale',
+              icon: const Icon(Icons.visibility_outlined),
+              onPressed: viewSale,
+            ),
+          ],
         ),
       ),
     );

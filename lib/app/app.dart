@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/settings/app_settings_provider.dart';
 import '../features/auth/presentation/auth_providers.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
+import '../features/auth/presentation/screens/registration_screen.dart';
 import '../licensing/license_gate.dart';
 import '../licensing/license_guard.dart';
 import 'router/app_router.dart';
@@ -52,9 +53,16 @@ class BillingGuru extends ConsumerWidget {
       theme: theme,
       navigatorKey: _loginNavigatorKey,
       builder: (context, child) => _gate(_loginNavigatorKey, child),
-      home: user == null
-          ? const LoginScreen()
-          : const RequiredPasswordChangeScreen(),
+      home: user != null
+          ? const RequiredPasswordChangeScreen()
+          : switch (ref.watch(needsRegistrationProvider)) {
+              // Android first run: register the shop's admin first.
+              AsyncData(value: true) => const RegistrationScreen(),
+              AsyncLoading(hasValue: false) => const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              ),
+              _ => const LoginScreen(),
+            },
     );
   }
 }

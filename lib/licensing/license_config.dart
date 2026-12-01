@@ -6,7 +6,7 @@
 
 /// Keygen dashboard -> Settings -> Account ID (a UUID).
 /// Needed for online activation and renewal checks.
-const kKeygenAccountId = 'YOUR-KEYGEN-ACCOUNT-ID';
+const kKeygenAccountId = '7074c29e-d1dc-4a2b-bb86-e96fe761303a';
 
 /// Keygen dashboard -> Settings -> Public keys -> "Ed25519 public key"
 /// (64 hex characters). Keygen keeps the matching private key and signs

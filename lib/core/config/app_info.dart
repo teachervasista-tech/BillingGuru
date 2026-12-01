@@ -3,5 +3,5 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Billing Guru';
-  static const version = '2.5.0';
+  static const version = '2.6.0';
 }

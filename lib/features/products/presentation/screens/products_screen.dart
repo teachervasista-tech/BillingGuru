@@ -60,6 +60,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           ),
         ],
       ),
+      // Same place and style as "Add expense" and "Add customer".
+      floatingActionButton: ref.watch(canProvider(Permission.manageProducts))
+          ? FloatingActionButton.extended(
+              key: const Key('addProductButton'),
+              onPressed: () => _showAddProductDialog(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Add product'),
+            )
+          : null,
       body: ScrollWhenShort(
         child: SidePaneLayout(
           pane: !_showInactive && productsAsync.asData != null
@@ -91,36 +100,19 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               ? productState.inactiveProducts.length
               : productState.products.length);
 
-    // Wrap: the "Add product" button moves under the title when the screen
-    // (or large text) leaves no room beside it.
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 16,
-      runSpacing: 8,
+    // "Add product" is the floating button (bottom right), as on Expenses.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Product catalog',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            if (productCount != null)
-              Text(
-                '$productCount products',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-          ],
+        Text(
+          'Product catalog',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.bold),
         ),
-        if (ref.watch(canProvider(Permission.manageProducts)))
-          FilledButton.icon(
-            onPressed: () {
-              _showAddProductDialog(context);
-            },
-            icon: const Icon(Icons.add),
-            label: const Text('Add product'),
+        if (productCount != null)
+          Text(
+            '$productCount products',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
       ],
     );
@@ -222,7 +214,8 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             .loadProducts();
                       },
                       child: ListView.builder(
-                        padding: const EdgeInsets.only(right: 16),
+                        // Bottom: room for the "Add product" button.
+                        padding: const EdgeInsets.only(right: 16, bottom: 88),
                         physics: const AlwaysScrollableScrollPhysics(),
                         itemCount: products.length,
                         itemBuilder: (context, index) {

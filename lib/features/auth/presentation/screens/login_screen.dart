@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/app_info.dart';
+import '../../../../core/config/app_platform.dart';
 import '../../../../core/database/migrations.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../data/user_service.dart';
 import '../auth_providers.dart';
 
 /// Centered card used by the login and first-run setup screens.
-class _AuthCard extends ConsumerWidget {
-  const _AuthCard({required this.title, required this.child, this.subtitle});
+class AuthCard extends ConsumerWidget {
+  const AuthCard({
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
+  });
 
   final String title;
   final String? subtitle;
@@ -97,6 +103,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscure = true;
 
   @override
+  void initState() {
+    super.initState();
+    // Just registered: the new user ID is filled in for them.
+    final pending = ref.read(pendingLoginUsernameProvider);
+    if (pending != null) {
+      _username.text = pending;
+      Future.microtask(
+        () => ref.read(pendingLoginUsernameProvider.notifier).set(null),
+      );
+    }
+  }
+
+  @override
   void dispose() {
     _username.dispose();
     _password.dispose();
@@ -125,9 +144,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return _AuthCard(
+    return AuthCard(
       title: 'Sign in',
-      subtitle: ref.watch(isFirstUseProvider).value == true
+      // Android owners register their own admin instead (see
+      // RegistrationScreen), so the installer hint is desktop only.
+      subtitle:
+          !AppPlatform.isMobile && ref.watch(isFirstUseProvider).value == true
           ? 'First time? Sign in as "$installerUsername" with password '
                 '"$installerDefaultPassword" to set up the shop.'
           : null,
@@ -142,7 +164,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               TextFormField(
                 key: const Key('loginUsername'),
                 controller: _username,
-                autofocus: true,
+                autofocus: _username.text.isEmpty,
                 autofillHints: const [AutofillHints.username],
                 decoration: const InputDecoration(
                   labelText: 'Username',
@@ -157,6 +179,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 key: const Key('loginPassword'),
                 controller: _password,
                 obscureText: _obscure,
+                autofocus: _username.text.isNotEmpty,
                 autofillHints: const [AutofillHints.password],
                 decoration: InputDecoration(
                   labelText: 'Password',
@@ -250,7 +273,7 @@ class _RequiredPasswordChangeScreenState
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
-    return _AuthCard(
+    return AuthCard(
       title: 'Set a new password',
       subtitle:
           '${user?.displayName ?? 'This account'} still uses the default '
