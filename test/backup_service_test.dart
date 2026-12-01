@@ -117,7 +117,7 @@ void main() {
     },
   );
 
-  test('rejects files that are not Billing Guru backups', () async {
+  test('rejects files that are not app backups', () async {
     await database.database;
     expect(
       () => service.restoreArchive(Uint8List.fromList([1, 2, 3])),
@@ -134,6 +134,8 @@ void main() {
     );
   });
 
+  // Uses the app's previous name, so it also checks that backups made
+  // before the rename still get past the app-name check.
   test('rejects backups from a newer schema version', () async {
     await database.database;
     final newer = Archive()

@@ -15,7 +15,7 @@
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <application
-        android:label="Billing Guru"
+        android:label="Katha Pustakam"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

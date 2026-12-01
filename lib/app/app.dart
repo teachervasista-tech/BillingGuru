@@ -40,7 +40,7 @@ class BillingGuru extends ConsumerWidget {
     if (user != null && !user.mustChangePassword) {
       final router = ref.watch(appRouterProvider);
       return MaterialApp.router(
-        title: 'Billing Guru',
+        title: 'Katha Pustakam',
         theme: theme,
         routerConfig: router,
         builder: (context, child) =>
@@ -49,7 +49,7 @@ class BillingGuru extends ConsumerWidget {
     }
 
     return MaterialApp(
-      title: 'Billing Guru',
+      title: 'Katha Pustakam',
       theme: theme,
       navigatorKey: _loginNavigatorKey,
       builder: (context, child) => _gate(_loginNavigatorKey, child),

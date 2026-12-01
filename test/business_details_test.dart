@@ -17,7 +17,7 @@ void main() {
         'Springfield, 62701',
         'Tax ID: TX-42',
       ]);
-      expect(const BusinessDetails().receiptLines, ['Billing Guru']);
+      expect(const BusinessDetails().receiptLines, ['Katha Pustakam']);
     });
 
     test('migrates the old free-text header, dropping placeholders', () {

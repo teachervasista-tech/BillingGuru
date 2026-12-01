@@ -42,8 +42,8 @@ class BackupManifest {
   };
 
   factory BackupManifest.fromJson(Map<String, dynamic> json) {
-    if (json['app'] != AppInfo.name) {
-      throw const BackupException('This is not a Billing Guru backup.');
+    if (!AppInfo.isOwnName(json['app'])) {
+      throw const BackupException('This is not a Katha Pustakam backup.');
     }
     return BackupManifest(
       appVersion: json['appVersion'] as String? ?? '?',
@@ -145,7 +145,7 @@ class BackupService {
     final manifest = _readManifest(archive);
     if (manifest.schemaVersion > latestSchemaVersion) {
       throw BackupException(
-        'This backup was made by a newer version of Billing Guru '
+        'This backup was made by a newer version of Katha Pustakam '
         '(${manifest.appVersion}). Update the app first.',
       );
     }
@@ -238,7 +238,7 @@ class BackupService {
   BackupManifest _readManifest(Archive archive) {
     final entry = archive.findFile(manifestFile);
     if (entry == null) {
-      throw const BackupException('This is not a Billing Guru backup.');
+      throw const BackupException('This is not a Katha Pustakam backup.');
     }
     try {
       return BackupManifest.fromJson(

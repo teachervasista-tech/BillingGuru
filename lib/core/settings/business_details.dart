@@ -21,7 +21,7 @@ class BusinessDetails {
   final String phone;
   final String taxId;
 
-  static const defaultName = 'Billing Guru';
+  static const defaultName = 'Katha Pustakam';
 
   static const keyName = 'business.name';
   static const keyAddressLine1 = 'business.address_line_1';

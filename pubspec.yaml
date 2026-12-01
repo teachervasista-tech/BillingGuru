@@ -22,7 +22,7 @@ environment:
   sdk: ^3.13.2
 
 #msix_config:
-#  display_name: Billing Guru
+#  display_name: Katha Pustakam
 #  publisher_display_name: Vasista Technologies
 #  identity_name: Vasista.BillingGuru
 #  msix_version: 1.0.0.0

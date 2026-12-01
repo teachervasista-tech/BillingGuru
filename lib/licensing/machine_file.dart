@@ -80,7 +80,7 @@ Future<VerifiedMachineFile> verifyMachineFile(
   if (body.isEmpty) {
     throw const MachineFileException(
       'NOT_A_MACHINE_FILE',
-      'This is not a Billing Guru machine file.',
+      'This is not a Katha Pustakam machine file.',
     );
   }
 
@@ -91,7 +91,7 @@ Future<VerifiedMachineFile> verifyMachineFile(
   } catch (_) {
     throw const MachineFileException(
       'NOT_A_MACHINE_FILE',
-      'This is not a Billing Guru machine file, or it is damaged.',
+      'This is not a Katha Pustakam machine file, or it is damaged.',
     );
   }
 
@@ -105,7 +105,7 @@ Future<VerifiedMachineFile> verifyMachineFile(
   if (!_supportedAlgs.contains(alg)) {
     throw MachineFileException(
       'UNSUPPORTED_ALGORITHM',
-      'This machine file uses "$alg", which Billing Guru does not accept.',
+      'This machine file uses "$alg", which Katha Pustakam does not accept.',
     );
   }
 
@@ -118,7 +118,7 @@ Future<VerifiedMachineFile> verifyMachineFile(
   if (!ok) {
     throw const MachineFileException(
       'BAD_SIGNATURE',
-      'This machine file was not issued for Billing Guru, or it was changed.',
+      'This machine file was not issued for Katha Pustakam, or it was changed.',
     );
   }
 

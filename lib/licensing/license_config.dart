@@ -1,4 +1,4 @@
-// Keygen.sh licensing settings for Billing Guru.
+// Keygen.sh licensing settings for Katha Pustakam.
 //
 // These are compiled into the app on purpose. Never read them from a file
 // or environment variable the client could replace. See
@@ -14,7 +14,7 @@ const kKeygenAccountId = '7074c29e-d1dc-4a2b-bb86-e96fe761303a';
 const kKeygenPublicKey =
     'c05dc11d0d730dafe0cc955eb7c820dc7a03612f0a158e45deac8ba0036e6796';
 
-/// Optional: Keygen product ID for Billing Guru. When set, licenses of other
+/// Optional: Keygen product ID for Katha Pustakam. When set, licenses of other
 /// products in the same Keygen account are refused.
 const kKeygenProductId = '';
 
