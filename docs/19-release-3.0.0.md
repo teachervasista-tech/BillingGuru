@@ -74,10 +74,21 @@ account** on the last step. The logo is also used as the receipt logo.
 - **Home** shows the shop's logo, name and description instead of the fixed
   picture and text; change them in Settings → Business → Home screen.
 - The copyright line is shown on Home only.
-- No page heading above the search box, and search boxes are narrower.
-- **PoS:** each product shows its picture, name, price and Add; code and
-  category are gone. On phones the cart closes when you go to payment or
-  print, so the PoS screen is ready for the next customer.
+- No page heading above the search box, and search boxes are narrower and
+  shorter.
+- **Add product**, **Add expense** and **Add customer** sit just below the
+  search box instead of floating at the bottom right.
+- **PoS:** each product shows its picture, name, available stock, price and
+  Add; code and category are gone. On phones the cart closes when you go to
+  payment or print, so the PoS screen is ready for the next customer.
+- **PoS on a phone held sideways:** products use the full width; **View
+  cart** at the bottom opens the cart with the items on the left and the
+  totals and Checkout on the right.
+- **Products** shows name, stock and price only. **Inventory** no longer
+  shows the barcode. Barcodes are still used in search and when adding or
+  editing a product.
+- Settings → **Product categories** looks like Expense categories; the move
+  up/down buttons are gone.
 - **Sales** is a table: Invoice, Date, Amount (customer and payment are in
   the sale's details). On phones the row has View only; Reprint is in the
   sale's details.

@@ -60,15 +60,6 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           ),
         ],
       ),
-      // Same place and style as "Add expense" and "Add customer".
-      floatingActionButton: ref.watch(canProvider(Permission.manageProducts))
-          ? FloatingActionButton.extended(
-              key: const Key('addProductButton'),
-              onPressed: () => _showAddProductDialog(context),
-              icon: const Icon(Icons.add),
-              label: const Text('Add product'),
-            )
-          : null,
       body: ScrollWhenShort(
         child: SidePaneLayout(
           pane: !_showInactive && productsAsync.asData != null
@@ -80,7 +71,21 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildSearchAndFilterRow(ref),
-                const SizedBox(height: 16),
+                // Just below the search field, like "Add expense".
+                if (ref.watch(canProvider(Permission.manageProducts)))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: FilledButton.icon(
+                        key: const Key('addProductButton'),
+                        onPressed: () => _showAddProductDialog(context),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add product'),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 12),
                 Expanded(child: _buildProductBody(context, ref, productsAsync)),
               ],
             ),
@@ -186,8 +191,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             .loadProducts();
                       },
                       child: ListView.builder(
-                        // Bottom: room for the "Add product" button.
-                        padding: const EdgeInsets.only(right: 16, bottom: 88),
+                        padding: const EdgeInsets.only(right: 16, bottom: 16),
                         physics: const AlwaysScrollableScrollPhysics(),
                         itemCount: products.length,
                         itemBuilder: (context, index) {

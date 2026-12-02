@@ -54,7 +54,7 @@ class ProductListItem extends ConsumerWidget {
     final availableStock = product.stockQuantity - inCart;
     final isOutOfStock = availableStock <= 0;
 
-    // PoS: picture, name, price and Add only.
+    // PoS: picture, name, available stock, price and Add.
     if (showAddToCart && !showManagementActions) {
       return Card(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -73,7 +73,7 @@ class ProductListItem extends ConsumerWidget {
           ),
           subtitle: isOutOfStock
               ? Text('Out of stock', style: TextStyle(color: colorScheme.error))
-              : null,
+              : Text('Stock: $availableStock'),
           trailing: Wrap(
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -100,24 +100,19 @@ class ProductListItem extends ConsumerWidget {
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: ListTile(
-        minTileHeight: 88,
+        minTileHeight: 72,
         titleAlignment: ListTileTitleAlignment.center,
         onTap: showManagementActions ? () => _editProduct(context) : null,
         leading: ProductThumbnail(
           imagePath: product.imagePath,
           width: 56,
-          height: 88,
+          height: 56,
         ),
         title: Text(
           product.name,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Text(
-          'Code: ${product.shortCode}\n'
-          'Category: ${product.category}\n'
-          'Stock: $availableStock',
-        ),
-        isThreeLine: true,
+        subtitle: Text('Stock: $availableStock'),
         trailing: Wrap(
           spacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,

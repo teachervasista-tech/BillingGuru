@@ -32,14 +32,6 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Customers')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () async {
-          final created = await showCustomerFormDialog(context);
-          if (created != null) setState(() => _selectedId = created.id);
-        },
-        icon: const Icon(Icons.person_add_alt),
-        label: const Text('Add customer'),
-      ),
       body: _MasterDetail(
         list: Padding(
           padding: const EdgeInsets.all(16),
@@ -54,6 +46,24 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   onChanged: ref.read(customerSearchProvider.notifier).set,
                 ),
               ),
+              // Just below the search field, like "Add product".
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FilledButton.icon(
+                    key: const Key('addCustomerButton'),
+                    onPressed: () async {
+                      final created = await showCustomerFormDialog(context);
+                      if (created != null) {
+                        setState(() => _selectedId = created.id);
+                      }
+                    },
+                    icon: const Icon(Icons.person_add_alt),
+                    label: const Text('Add customer'),
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               Expanded(
                 child: customersAsync.when(
@@ -63,8 +73,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   data: (list) => list.isEmpty
                       ? const Center(child: Text('No customers yet.'))
                       : ListView.builder(
-                          // Room for the "Add customer" button.
-                          padding: const EdgeInsets.only(bottom: 88),
+                          padding: const EdgeInsets.only(bottom: 16),
                           itemCount: list.length,
                           itemBuilder: (context, index) {
                             final customer = list[index];

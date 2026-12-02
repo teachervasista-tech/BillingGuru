@@ -41,7 +41,6 @@ class InventoryListItem extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Barcode: ${item.barcode}\n'
               'Price: ${formatMoney(ref, item.priceCents)}'
               '${item.costPriceCents > 0 ? '  ·  Cost: ${formatMoney(ref, item.costPriceCents)}' : ''}',
             ),
@@ -59,7 +58,7 @@ class InventoryListItem extends ConsumerWidget {
               ),
           ],
         ),
-        isThreeLine: true,
+        isThreeLine: compact,
         trailing: compact
             ? (ref.watch(canProvider(Permission.manageProducts))
                   ? IconButton(

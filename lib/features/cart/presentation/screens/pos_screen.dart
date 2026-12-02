@@ -255,9 +255,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   }
 }
 
-/// Phones, or large text on any screen: no room for a cart column.
+/// Phones (upright or sideways), or large text on any screen: no room for a
+/// cart column.
 bool _useCartBar(BuildContext context) =>
-    Breakpoints.isCompactOrLargeText(context);
+    Breakpoints.isCompactOrLargeText(context) || _isSidewaysPhone(context);
+
+/// A phone held sideways: the cart sheet shows items and totals side by side.
+bool _isSidewaysPhone(BuildContext context) =>
+    Breakpoints.iconsOnlyNavigation(context);
 
 /// Phone layout: item count and total; tap to open the cart.
 class _CartBar extends ConsumerWidget {
@@ -272,17 +277,21 @@ class _CartBar extends ConsumerWidget {
       cart.totalCents,
       currency: ref.watch(currencyProvider),
     );
+    final sideways = _isSidewaysPhone(context);
 
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          padding: sideways
+              ? const EdgeInsets.fromLTRB(12, 4, 12, 4)
+              : const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: FilledButton.icon(
             key: const Key('openCart'),
             style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
+              // Sideways the height is short: keep the bar slim.
+              minimumSize: Size.fromHeight(sideways ? 44 : 52),
             ),
             onPressed: () => _showCart(context),
             icon: Badge.count(
@@ -298,13 +307,16 @@ class _CartBar extends ConsumerWidget {
   }
 
   void _showCart(BuildContext context) {
+    final sideways = _isSidewaysPhone(context);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
+      // Sideways: no drag handle, and the full width instead of 640 px.
+      showDragHandle: !sideways,
+      constraints: sideways ? const BoxConstraints() : null,
       builder: (_) => FractionallySizedBox(
-        heightFactor: 0.9,
+        heightFactor: sideways ? 0.95 : 0.9,
         child: Consumer(
           builder: (context, ref, _) =>
               _CartPanel(cart: ref.watch(cartProvider), inSheet: true),
@@ -347,6 +359,9 @@ class _CartPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (inSheet && _isSidewaysPhone(context)) {
+      return _buildSideBySide(context);
+    }
     return Container(
       color: Theme.of(context).colorScheme.surfaceContainerLowest,
       // Large text makes the totals card tall: scroll rather than overflow.
@@ -375,6 +390,49 @@ class _CartPanel extends StatelessWidget {
             CartSummary(inSheet: inSheet),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Phone held sideways: items on the left, totals and payment on the
+  /// right, each scrolling on its own.
+  Widget _buildSideBySide(BuildContext context) {
+    return Container(
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(
+                    'Current Cart',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                Expanded(
+                  child: cart.isEmpty
+                      ? const Center(child: Text('The cart is empty'))
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(8),
+                          itemCount: cart.length,
+                          itemBuilder: (context, index) {
+                            return CartItemTile(item: cart[index]);
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+          const VerticalDivider(width: 1, thickness: 1),
+          SizedBox(
+            width: 360,
+            child: SingleChildScrollView(child: CartSummary(inSheet: inSheet)),
+          ),
+        ],
       ),
     );
   }

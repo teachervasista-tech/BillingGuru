@@ -29,12 +29,7 @@ class InactiveProductListItem extends ConsumerWidget {
           product.name,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Text(
-          'Code: ${product.shortCode}\n'
-          'Category: ${product.category}\n'
-          'Stock: ${product.stockQuantity}',
-        ),
-        isThreeLine: true,
+        subtitle: Text('Stock: ${product.stockQuantity}'),
         trailing: Wrap(
           spacing: 4,
           children: [

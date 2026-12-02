@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 const searchFieldMaxWidth = 360.0;
 
 /// A search field at [searchFieldMaxWidth], aligned to the start. Use in a
-/// Column; in a Row use [SearchBox.inRow].
+/// Column; in a Row use [SearchBox.inRow]. Both make the field shorter than
+/// a form field.
 class SearchBox extends StatelessWidget {
   const SearchBox({super.key, required this.child});
 
@@ -14,7 +15,7 @@ class SearchBox extends StatelessWidget {
   static Widget inRow(Widget child) => Flexible(
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: searchFieldMaxWidth),
-      child: child,
+      child: _Compact(child: child),
     ),
   );
 
@@ -23,7 +24,36 @@ class SearchBox extends StatelessWidget {
     alignment: AlignmentDirectional.centerStart,
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: searchFieldMaxWidth),
-      child: child,
+      child: _Compact(child: child),
     ),
   );
+}
+
+/// Dense padding: 48 px tall instead of 56. Not lower, because the clear
+/// button must stay a 48 px tap target.
+class _Compact extends StatelessWidget {
+  const _Compact({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 12,
+          ),
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 44,
+            minHeight: 40,
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
 }

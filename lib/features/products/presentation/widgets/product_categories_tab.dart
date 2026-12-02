@@ -7,7 +7,7 @@ import '../../../inventory/presentation/view_models/inventory_view_model.dart';
 import '../../data/product_category_service.dart';
 import '../view_models/product_view_model.dart';
 
-/// Settings → Product categories: add, rename, recolor, reorder, archive
+/// Settings → Product categories: add, rename, recolor, archive
 /// and delete the categories used by Products, PoS and Inventory.
 class ProductCategoriesTab extends ConsumerWidget {
   const ProductCategoriesTab({super.key});
@@ -136,9 +136,8 @@ class ProductCategoriesTab extends ConsumerWidget {
           title: 'Product categories',
           description:
               'Used to group products on the PoS, Products and Inventory '
-              'screens, in this order. Renaming a category updates its '
-              'products. Archived categories are not offered for new or '
-              'edited products.',
+              'screens. Renaming a category updates its products. Archived '
+              'categories are not offered for new or edited products.',
           trailing: FilledButton.icon(
             key: const Key('addProductCategory'),
             onPressed: () => _edit(context, ref, null),
@@ -150,7 +149,7 @@ class ProductCategoriesTab extends ConsumerWidget {
             error: (error, _) => Text('Unable to load categories: $error'),
             data: (categories) => Column(
               children: [
-                for (final (index, category) in categories.indexed)
+                for (final category in categories)
                   ListTile(
                     key: Key('pcat-${category.name}'),
                     leading: CircleAvatar(
@@ -173,28 +172,6 @@ class ProductCategoriesTab extends ConsumerWidget {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconButton(
-                          tooltip: 'Move up',
-                          icon: const Icon(Icons.arrow_upward),
-                          onPressed: index == 0
-                              ? null
-                              : () => _run(
-                                  context,
-                                  ref,
-                                  (s) => s.move(category.id, -1),
-                                ),
-                        ),
-                        IconButton(
-                          tooltip: 'Move down',
-                          icon: const Icon(Icons.arrow_downward),
-                          onPressed: index == categories.length - 1
-                              ? null
-                              : () => _run(
-                                  context,
-                                  ref,
-                                  (s) => s.move(category.id, 1),
-                                ),
-                        ),
                         Tooltip(
                           message: category.isActive ? 'Active' : 'Archived',
                           child: Switch(

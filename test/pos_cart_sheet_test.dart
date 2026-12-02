@@ -92,4 +92,71 @@ void main() {
     expect(find.byKey(const Key('openCart')), findsOneWidget);
     expect(find.text('Current Cart'), findsNothing);
   });
+
+  testWidgets(
+    'phone sideways: cart button, sheet shows items left and totals right',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(891, 411);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final database = createTestDatabase();
+      addTearDown(database.close);
+      final container = (await tester.runAsync(
+        () => createTestContainer(database: database, user: testAdmin),
+      ))!;
+      addTearDown(container.dispose);
+
+      container
+          .read(cartProvider.notifier)
+          .addProduct(
+            const Product(
+              id: 'tea',
+              shortCode: 'TEA',
+              barcode: '',
+              name: 'Masala Tea',
+              category: '',
+              priceCents: 200,
+              taxRate: 0,
+              stockQuantity: 20,
+            ),
+          );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: GoRouter(
+              initialLocation: '/pos',
+              routes: [
+                GoRoute(path: '/pos', builder: (_, _) => const PosScreen()),
+              ],
+            ),
+          ),
+        ),
+      );
+      Future<void> settle() async {
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 30)),
+          );
+          await tester.pump(const Duration(milliseconds: 300));
+        }
+      }
+
+      await settle();
+      expect(find.text('Current Cart'), findsNothing, reason: 'no column');
+      expect(find.byKey(const Key('openCart')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('openCart')));
+      await settle();
+      expect(find.text('Current Cart'), findsOneWidget);
+      const middle = 891 / 2;
+      expect(tester.getCenter(find.text('Masala Tea')).dx, lessThan(middle));
+      expect(tester.getCenter(find.text('Checkout')).dx, greaterThan(middle));
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }
