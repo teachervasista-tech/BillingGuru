@@ -13,9 +13,10 @@ Release date: 2026-12-02 · Packages:
 - **Update the PC and the phones together.** A phone on 3.0.0 needs the PC on
   3.0.0.
 - Windows: the license stays active; no re-activation is needed.
-- Android: the app now asks for network access (for the shop PC only). The
-  Google Play listing's Data safety answers change; see
-  [Google Play](./18-google-play.md).
+- Android: the app now asks for network access (for the shop PC, and for
+  Google Drive backup if the owner connects it). The Google Play listing's
+  Data safety answers change; see [Google Play](./18-google-play.md) and
+  [Google Drive backup](./20-google-drive-backup.md).
 
 ## What's new
 
@@ -51,6 +52,15 @@ with it and work as extra tills:
 How it works and what to check if a phone does not connect:
 [Phone sync](./phone-sync.md).
 
+### Google Drive backup for phones used on their own
+
+A phone without a shop PC can copy its daily backup to the owner's own
+Google Drive: **Settings → Data → Google Drive backup → Connect Google
+Drive**. The last 30 days are kept in a "Katha Pustakam backups" folder;
+**Restore from Drive** brings the data back on a new phone. Backups made
+offline go up the next time there is internet. Details and the one-time
+Google Cloud setup: [Google Drive backup](./20-google-drive-backup.md).
+
 ### Limits of this version
 
 - Phones and the PC must be on the same Wi-Fi/network. Sync over the internet
@@ -81,4 +91,9 @@ How it works and what to check if a phone does not connect:
 - Windows installer: an "all users" install adds a firewall rule for private
   networks; a per-user install shows Windows' "Allow access" prompt on first
   start.
-- New packages: `qr_flutter`, `play_install_referrer`.
+- Google Drive backup: Drive v3 REST with the `drive.file` scope, sign-in
+  through `google_sign_in` 7. Needs the OAuth clients described in
+  [Google Drive backup](./20-google-drive-backup.md); hidden until
+  `GoogleDriveConfig.webClientId` is set.
+- New packages: `qr_flutter`, `play_install_referrer`, `google_sign_in`,
+  `google_sign_in_platform_interface`.

@@ -8,8 +8,8 @@ Google Play. This page covers the Android/Play side.
 | | Desktop (Windows/macOS/Linux) | Google Play (Android) |
 |---|---|---|
 | How it is paid for | Keygen license key, license screen | Paid app on Play, no license screen |
-| Network | Keygen activation and renewal checks; serves paired phones on the shop network (3.0.0) | Only to the shop PC on the local network, after pairing (3.0.0). Never to the internet |
-| Automatic backup | When the app starts and when the window closes, to any folder | When the app starts and when you leave it (at most every 30 min), in the app's own folder |
+| Network | Keygen activation and renewal checks; serves paired phones on the shop network (3.0.0) | To the shop PC on the local network, after pairing (3.0.0); to the owner's own Google Drive, if connected (3.0.0) |
+| Automatic backup | When the app starts and when the window closes, to any folder | When the app starts and when you leave it (at most every 30 min), in the app's own folder; copied to Google Drive if connected ([Google Drive backup](./20-google-drive-backup.md)) |
 | "Save backup as", CSV export | "Save as" dialog | Android share sheet (Drive, Files, e-mail…) |
 | Opening an expense attachment | Default program | Share sheet → a viewer app |
 | Navigation | Side rail | Side rail on tablets; bottom bar + "More" under 600 px wide |
@@ -96,8 +96,11 @@ The Windows package is built exactly as before
 - **Content rating:** questionnaire category *Utility / Productivity*; answer
   "No" to all content questions.
 - **Data safety:**
-  - Does the app collect or share user data? **No.** (Checked again for
-    3.0.0.) Data stays on the device, or, if the shop pairs the phone with
+  - **Changed by Google Drive backup (3.0.0):** backups can now go to the
+    user's own Google Drive, so review the answers below against
+    [Google Drive backup → Data safety](./20-google-drive-backup.md#google-play-data-safety-and-privacy-policy).
+  - Before Google Drive backup the answer was: does the app collect or share
+    user data? **No.** Data stays on the device, or, if the shop pairs the phone with
     its own PC, goes to that PC over the shop's local network, encrypted
     (AES-256-GCM). Play's definitions do not count a transfer to the user's
     own device as "collection" or "sharing": nothing is sent to the
@@ -130,7 +133,7 @@ The Windows package is built exactly as before
 > • Expenses with categories, budgets and receipt photos
 > • Daily sales, top products, payment methods and profit & loss reports
 > • Several users with roles and passwords
-> • Automatic daily backups; share a backup to Google Drive in one tap
+> • Automatic daily backups, copied to your own Google Drive if you connect it
 > • Export reports to CSV for Excel
 >
 > One purchase, no subscription, no ads. The same Billing Guru is available
@@ -162,6 +165,12 @@ The Windows package is built exactly as before
 > your device's Google backup if you have turned that on in Android
 > settings.
 >
+> **Google Drive backup.** If you connect your Google account in Settings →
+> Data, the app copies its backups to a "Katha Pustakam backups" folder in
+> *your* Google Drive. The app can only access files it created there. We
+> do not receive these backups. Disconnect at any time in the same place;
+> you can delete the backups from your Google Drive.
+>
 > **Contact.** Questions: <support e-mail>.
 >
 > Last updated: <date>.
@@ -172,5 +181,8 @@ The Windows package is built exactly as before
 - [ ] Version name and version code bumped (`pubspec.yaml`, `app_info.dart`)
 - [ ] `flutter build appbundle --release` prints no upload-keystore warning
 - [ ] Tested from the internal testing track on a phone and a tablet:
-      login, billing, barcode scan, receipt print, backup → share, restore
+      login, billing, barcode scan, receipt print, backup → share, restore,
+      Google Drive connect → back up → restore from Drive
+- [ ] `GoogleDriveConfig.webClientId` is set (otherwise the Drive card is
+      hidden)
 - [ ] Release notes entered in Play Console

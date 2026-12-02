@@ -45,8 +45,14 @@ Future<void> main() async {
     container.read(defaultTaxRateProvider.notifier).loadSavedTaxRate(),
   ]);
 
-  // Daily backup in the background; never delays startup.
-  unawaited(container.read(autoBackupServiceProvider).runIfDue());
+  // Daily backup (and its Google Drive copy, if connected) in the
+  // background; never delays startup.
+  unawaited(
+    runDailyBackup(
+      container.read(autoBackupServiceProvider),
+      container.read(driveBackupServiceProvider),
+    ),
+  );
 
   runApp(
     UncontrolledProviderScope(

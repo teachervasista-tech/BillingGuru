@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/data_refresh.dart';
 import '../../../../app/widgets/section_card.dart';
 import '../../../../core/backup/backup_providers.dart';
 import '../../../../core/config/app_info.dart';
@@ -11,6 +10,8 @@ import '../../../../core/config/app_platform.dart';
 import '../../../../core/database/database_provider.dart';
 import '../../../../core/storage/save_file.dart';
 import '../../../auth/presentation/auth_providers.dart';
+import 'google_drive_backup_card.dart';
+import 'restore_backup.dart';
 
 export '../../../../core/backup/backup_providers.dart';
 
@@ -56,6 +57,9 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
       status.lastError ??
           'Backup saved to ${status.lastPath ?? 'backup folder'}',
     );
+    // Copy to Google Drive too, if connected (Android).
+    await ref.read(driveBackupServiceProvider).uploadIfDue();
+    ref.invalidate(driveBackupStatusProvider);
   });
 
   Future<void> _chooseFolder() => _run(() async {
@@ -90,39 +94,10 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
     );
     if (file == null) return;
     final bytes = await file.readAsBytes();
-    final service = ref.read(backupServiceProvider);
-    final manifest = service.inspect(bytes);
     if (!mounted) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restore backup?'),
-        content: Text(
-          'Backup from '
-          '${DateFormat.yMMMd().add_Hm().format(manifest.createdAt)} '
-          '(version ${manifest.appVersion}).\n\n'
-          'All current products, sales, expenses, customers, settings and '
-          'attachments will be replaced. Create a backup first if you may '
-          'need the current data.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Replace my data'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    await service.restoreArchive(bytes);
-    await refreshAllData(ref);
-    _message('Backup restored.');
+    if (await confirmAndRestoreBackup(context, ref, bytes)) {
+      _message('Backup restored.');
+    }
   });
 
   @override
@@ -147,8 +122,8 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
               ? 'A backup of all data (products, sales, expenses, customers, '
                     'settings, images and receipts) is made every day when the '
                     'app starts and when you leave it. The last 30 days are '
-                    'kept on this device. Use "Save backup as" below to keep a '
-                    'copy in Google Drive or on another device.'
+                    'kept on this device. Connect Google Drive below so a copy '
+                    'is kept safe if the phone is lost.'
               : 'A backup of all data (products, sales, expenses, customers, '
                     'settings, images and receipts) is made every day when the '
                     'app starts and again when it is closed. The last 30 days '
@@ -221,6 +196,7 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
             ],
           ),
         ),
+        if (mobile) GoogleDriveBackupCard(canConfigure: canConfigure),
         const SizedBox(height: 16),
         SectionCard(
           title: 'Save a copy',

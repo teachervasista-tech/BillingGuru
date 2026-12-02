@@ -58,6 +58,11 @@ class _AutoBackupOnExitState extends ConsumerState<AutoBackupOnExit>
           DateTime.now().difference(last) >= _mobileMinInterval) {
         await service.run().timeout(AutoBackupOnExit.timeout);
       }
+      // Also retries an upload that failed earlier (e.g. no internet then).
+      await ref
+          .read(driveBackupServiceProvider)
+          .uploadIfDue()
+          .timeout(AutoBackupOnExit.timeout);
     } catch (_) {
       // A failed background backup is recorded by the service; ignore here.
     } finally {

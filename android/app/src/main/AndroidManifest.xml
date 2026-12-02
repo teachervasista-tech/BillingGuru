@@ -7,11 +7,12 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
-    <!-- Network: only for phone <-> PC sync on the shop's local network
-         (Settings -> Sync). Nothing goes to us or to the internet; bodies are
-         AES-GCM encrypted by the app (LAN addresses cannot use TLS, see
-         res/xml/network_security_config.xml). Licensing is handled by Google
-         Play, not Keygen. -->
+    <!-- Network: for phone <-> PC sync on the shop's local network
+         (Settings -> Sync; bodies are AES-GCM encrypted by the app, as LAN
+         addresses cannot use TLS, see res/xml/network_security_config.xml),
+         and, only if the owner connects it, Google Drive backup to the
+         owner's own Drive over HTTPS (Settings -> Data). Nothing goes to us.
+         Licensing is handled by Google Play, not Keygen. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <application
