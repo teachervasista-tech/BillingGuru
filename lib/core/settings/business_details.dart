@@ -10,6 +10,7 @@ class BusinessDetails {
     this.postalCode = '',
     this.phone = '',
     this.taxId = '',
+    this.description = '',
   });
 
   final String name;
@@ -21,6 +22,9 @@ class BusinessDetails {
   final String phone;
   final String taxId;
 
+  /// Short text about the business, shown on the Home screen (not printed).
+  final String description;
+
   static const defaultName = 'Katha Pustakam';
 
   static const keyName = 'business.name';
@@ -31,6 +35,7 @@ class BusinessDetails {
   static const keyPostalCode = 'business.postal_code';
   static const keyPhone = 'business.phone';
   static const keyTaxId = 'business.tax_id';
+  static const keyDescription = 'business.description';
 
   static const allKeys = [
     keyName,
@@ -41,6 +46,7 @@ class BusinessDetails {
     keyPostalCode,
     keyPhone,
     keyTaxId,
+    keyDescription,
   ];
 
   /// [name], or the app name when none is set.
@@ -81,6 +87,7 @@ class BusinessDetails {
     String? postalCode,
     String? phone,
     String? taxId,
+    String? description,
   }) {
     return BusinessDetails(
       name: name ?? this.name,
@@ -91,6 +98,7 @@ class BusinessDetails {
       postalCode: postalCode ?? this.postalCode,
       phone: phone ?? this.phone,
       taxId: taxId ?? this.taxId,
+      description: description ?? this.description,
     );
   }
 
@@ -103,6 +111,7 @@ class BusinessDetails {
     keyPostalCode: postalCode,
     keyPhone: phone,
     keyTaxId: taxId,
+    keyDescription: description,
   };
 
   /// True when [stored] holds any of the separate business fields.
@@ -119,6 +128,7 @@ class BusinessDetails {
       postalCode: stored[keyPostalCode] ?? '',
       phone: stored[keyPhone] ?? '',
       taxId: stored[keyTaxId] ?? '',
+      description: stored[keyDescription] ?? '',
     );
   }
 

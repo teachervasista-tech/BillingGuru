@@ -45,7 +45,7 @@ void main() {
   test('writes one restorable file per day to the local folder', () async {
     final status = await service.run(now: DateTime(2026, 11, 16, 9));
 
-    expect(backupsIn(local), ['billing-guru-auto-2026-11-16.zip']);
+    expect(backupsIn(local), ['katha-pustakam-auto-2026-11-16.zip']);
     expect(status.lastAt, DateTime(2026, 11, 16, 9));
     expect(status.lastError, isNull);
 
@@ -54,12 +54,12 @@ void main() {
 
     // A later run the same day (e.g. on close) replaces that day's file.
     await service.run(now: DateTime(2026, 11, 16, 20));
-    expect(backupsIn(local), ['billing-guru-auto-2026-11-16.zip']);
+    expect(backupsIn(local), ['katha-pustakam-auto-2026-11-16.zip']);
   });
 
   test('runIfDue skips when today already has a backup', () async {
     await service.runIfDue(now: DateTime(2026, 11, 16, 9));
-    final file = File(p.join(local.path, 'billing-guru-auto-2026-11-16.zip'));
+    final file = File(p.join(local.path, 'katha-pustakam-auto-2026-11-16.zip'));
     final modified = file.lastModifiedSync();
     await Future<void>.delayed(const Duration(milliseconds: 20));
 
@@ -75,9 +75,24 @@ void main() {
       await service.run(now: DateTime(2026, 11, day));
     }
     expect(backupsIn(local), [
-      'billing-guru-auto-2026-11-03.zip',
-      'billing-guru-auto-2026-11-04.zip',
-      'billing-guru-auto-2026-11-05.zip',
+      'katha-pustakam-auto-2026-11-03.zip',
+      'katha-pustakam-auto-2026-11-04.zip',
+      'katha-pustakam-auto-2026-11-05.zip',
+    ]);
+  });
+
+  test('prunes backups saved under the old app name by date', () async {
+    for (final day in ['2026-10-30', '2026-10-31']) {
+      File(p.join(local.path, 'billing-guru-auto-$day.zip'))
+          .writeAsStringSync('');
+    }
+    for (var day = 1; day <= 2; day++) {
+      await service.run(now: DateTime(2026, 11, day));
+    }
+    expect(backupsIn(local), [
+      'billing-guru-auto-2026-10-31.zip',
+      'katha-pustakam-auto-2026-11-01.zip',
+      'katha-pustakam-auto-2026-11-02.zip',
     ]);
   });
 
@@ -87,7 +102,7 @@ void main() {
 
     final status = await service.run(now: DateTime(2026, 11, 16));
     expect(status.folder, usb.path);
-    expect(backupsIn(usb), ['billing-guru-auto-2026-11-16.zip']);
+    expect(backupsIn(usb), ['katha-pustakam-auto-2026-11-16.zip']);
     expect(backupsIn(local), isEmpty);
   });
 
@@ -97,7 +112,7 @@ void main() {
       await service.setFolder(p.join(temp.path, 'unplugged-usb'));
 
       final status = await service.run(now: DateTime(2026, 11, 16));
-      expect(backupsIn(local), ['billing-guru-auto-2026-11-16.zip']);
+      expect(backupsIn(local), ['katha-pustakam-auto-2026-11-16.zip']);
       expect(status.lastError, contains('was not available'));
 
       // Once the folder is back, the warning clears.
@@ -113,7 +128,7 @@ void main() {
       service.run(now: DateTime(2026, 11, 16, 9, 1)),
     ]);
     expect(results.every((s) => s.lastError == null), isTrue);
-    expect(backupsIn(local), ['billing-guru-auto-2026-11-16.zip']);
+    expect(backupsIn(local), ['katha-pustakam-auto-2026-11-16.zip']);
   });
 
   group('legacy database location', () {

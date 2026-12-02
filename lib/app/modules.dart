@@ -11,7 +11,6 @@ import '../features/expenses/presentation/screens/expenses_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
 import '../features/inventory/presentation/screens/inventory_screen.dart';
 import '../features/products/presentation/screens/products_screen.dart';
-import '../features/reports/presentation/screens/reports_screen.dart';
 import '../features/sales/presentation/screens/sales_history_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 
@@ -151,16 +150,6 @@ final List<AppModule> appModules = [
     icon: const Icon(Icons.account_balance_wallet_outlined),
     selectedIcon: const Icon(Icons.account_balance_wallet),
     builder: (_, _) => const ExpensesScreen(),
-  ),
-  AppModule(
-    id: 'reports',
-    label: 'Reports',
-    route: '/reports',
-    featureKey: AppFeatures.reports,
-    permission: Permission.viewReports,
-    icon: const Icon(Icons.analytics_outlined),
-    selectedIcon: const Icon(Icons.analytics),
-    builder: (_, _) => const ReportsScreen(),
   ),
   AppModule(
     id: 'inventory',

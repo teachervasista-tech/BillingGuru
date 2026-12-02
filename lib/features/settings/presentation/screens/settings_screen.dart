@@ -26,8 +26,8 @@ import '../widgets/phone_pairing_tab.dart';
 import '../widgets/phone_sync_tab.dart';
 import '../widgets/business_settings_tab.dart';
 import '../widgets/data_settings_tab.dart';
-import '../widgets/modules_settings_tab.dart';
 import '../widgets/receipt_logo_card.dart';
+import '../../../../app/widgets/responsive.dart';
 
 /// A Settings tab: label, icon, content and who may see it.
 class SettingsTab {
@@ -113,7 +113,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       const SettingsTab(
         'Printer',
         Icons.receipt_long_outlined,
-        _PrinterSettingsTab(),
+        PrinterSettingsTab(),
         Permission.configureReceipt,
       ),
       if (features.checkoutEnabled)
@@ -123,12 +123,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           _PaymentOptionsTab(),
           system,
         ),
-      const SettingsTab(
-        'Modules',
-        Icons.apps_outlined,
-        ModulesSettingsTab(),
-        system,
-      ),
       // Installer and admin (restore and backup folder: installer only).
       const SettingsTab(
         'Data',
@@ -205,7 +199,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 tabAlignment: TabAlignment.start,
                 tabs: [
                   for (final tab in tabs)
-                    Tab(icon: Icon(tab.icon), text: tab.label),
+                    if (Breakpoints.iconsOnlyNavigation(context))
+                      Tooltip(
+                        message: tab.label,
+                        child: Tab(icon: Icon(tab.icon)),
+                      )
+                    else
+                      Tab(icon: Icon(tab.icon), text: tab.label),
                 ],
               ),
             ),
@@ -413,16 +413,21 @@ class _PaymentOptionsTab extends ConsumerWidget {
   }
 }
 
-class _PrinterSettingsTab extends ConsumerStatefulWidget {
-  const _PrinterSettingsTab();
+/// Settings → Printer. With [embedded] (phone registration) it is a plain
+/// column for a scrolling parent, and leaves out the logo card (the logo is
+/// chosen in an earlier registration step).
+class PrinterSettingsTab extends ConsumerStatefulWidget {
+  const PrinterSettingsTab({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
-  ConsumerState<_PrinterSettingsTab> createState() {
+  ConsumerState<PrinterSettingsTab> createState() {
     return _PrinterSettingsTabState();
   }
 }
 
-class _PrinterSettingsTabState extends ConsumerState<_PrinterSettingsTab> {
+class _PrinterSettingsTabState extends ConsumerState<PrinterSettingsTab> {
   bool _isSaving = false;
 
   Future<void> _selectTemplate(ReceiptTemplate template) async {
@@ -617,120 +622,124 @@ class _PrinterSettingsTabState extends ConsumerState<_PrinterSettingsTab> {
         ref.watch(currentUserProvider)?.can(Permission.configureSystem) ??
         false;
 
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        if (canConfigureSystem) ...[
-          const ReceiptLogoCard(),
-          const SizedBox(height: 16),
-        ],
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Bill receipt template',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
+    final children = [
+      if (canConfigureSystem && !widget.embedded) ...[
+        const ReceiptLogoCard(),
+        const SizedBox(height: 16),
+      ],
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Bill receipt template',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Choose a layout for bill receipt previews and printing.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Choose a layout for bill receipt previews and printing.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    // Shrinks on phones/large text; long labels ellipsize.
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: DropdownButtonFormField<ReceiptTemplate>(
-                      isExpanded: true,
-                      key: ValueKey(selectedTemplate),
-                      initialValue: selectedTemplate,
-                      decoration: const InputDecoration(
-                        labelText: 'Receipt layout',
-                        prefixIcon: Icon(Icons.receipt_long_outlined),
-                      ),
-                      items: ReceiptTemplate.values.map((template) {
-                        return DropdownMenuItem(
-                          value: template,
-                          child: Text(template.label),
-                        );
-                      }).toList(),
-                      onChanged: _isSaving
-                          ? null
-                          : (template) {
-                              if (template != null) {
-                                _selectTemplate(template);
-                              }
-                            },
+              ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  // Shrinks on phones/large text; long labels ellipsize.
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: DropdownButtonFormField<ReceiptTemplate>(
+                    isExpanded: true,
+                    key: ValueKey(selectedTemplate),
+                    initialValue: selectedTemplate,
+                    decoration: const InputDecoration(
+                      labelText: 'Receipt layout',
+                      prefixIcon: Icon(Icons.receipt_long_outlined),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  selectedTemplate.description,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: DropdownButtonFormField<ReceiptPaperSize>(
-                      isExpanded: true,
-                      key: ValueKey(paperSize),
-                      initialValue: paperSize,
-                      decoration: const InputDecoration(
-                        labelText: 'Printer size',
-                        prefixIcon: Icon(Icons.print_outlined),
-                      ),
-                      items: ReceiptPaperSize.values.map((size) {
-                        return DropdownMenuItem(
-                          value: size,
-                          child: Text(size.label),
-                        );
-                      }).toList(),
-                      onChanged: (size) {
-                        if (size != null) {
-                          ref
-                              .read(receiptPaperSizeProvider.notifier)
-                              .select(size);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: businessDetailsAsync.asData == null
+                    items: ReceiptTemplate.values.map((template) {
+                      return DropdownMenuItem(
+                        value: template,
+                        child: Text(template.label),
+                      );
+                    }).toList(),
+                    onChanged: _isSaving
                         ? null
-                        : () => _showReceiptPreview(
-                            selectedTemplate,
-                            currency,
-                            taxRate,
-                            businessDetailsAsync.asData!.value,
-                            paperSize,
-                          ),
-                    icon: const Icon(Icons.visibility_outlined),
-                    label: const Text('Preview receipt'),
+                        : (template) {
+                            if (template != null) {
+                              _selectTemplate(template);
+                            }
+                          },
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                selectedTemplate.description,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: DropdownButtonFormField<ReceiptPaperSize>(
+                    isExpanded: true,
+                    key: ValueKey(paperSize),
+                    initialValue: paperSize,
+                    decoration: const InputDecoration(
+                      labelText: 'Printer size',
+                      prefixIcon: Icon(Icons.print_outlined),
+                    ),
+                    items: ReceiptPaperSize.values.map((size) {
+                      return DropdownMenuItem(
+                        value: size,
+                        child: Text(size.label),
+                      );
+                    }).toList(),
+                    onChanged: (size) {
+                      if (size != null) {
+                        ref
+                            .read(receiptPaperSizeProvider.notifier)
+                            .select(size);
+                      }
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: businessDetailsAsync.asData == null
+                      ? null
+                      : () => _showReceiptPreview(
+                          selectedTemplate,
+                          currency,
+                          taxRate,
+                          businessDetailsAsync.asData!.value,
+                          paperSize,
+                        ),
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: const Text('Preview receipt'),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
-    );
+      ),
+    ];
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
+    }
+    return ListView(padding: const EdgeInsets.all(24), children: children);
   }
 }
 

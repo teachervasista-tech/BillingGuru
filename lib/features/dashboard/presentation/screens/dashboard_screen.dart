@@ -2,8 +2,6 @@ import 'package:billing_guru/features/reports/presentation/widgets/reports_dashb
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/widgets/copyright_banner.dart';
-
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
@@ -16,7 +14,6 @@ class DashboardScreen extends ConsumerWidget {
         showFilter: true,
         compact: true,
       ),
-      bottomNavigationBar: const CopyrightBanner(),
     );
   }
 }

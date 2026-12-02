@@ -6,6 +6,7 @@ import '../../core/settings/app_settings_provider.dart';
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/auth/presentation/widgets/user_dialogs.dart';
 import '../modules.dart';
+import '../widgets/responsive.dart';
 
 class AppNavigationShell extends ConsumerWidget {
   const AppNavigationShell({required this.child, super.key});
@@ -29,10 +30,18 @@ class AppNavigationShell extends ConsumerWidget {
     final index = items.indexWhere((item) => item.matches(currentPath));
 
     final theme = Theme.of(context);
+    final iconsOnly = Breakpoints.iconsOnlyNavigation(context);
+    Widget withTooltip(AppModule item, Widget icon) =>
+        iconsOnly ? Tooltip(message: item.label, child: icon) : icon;
 
     // Phones (and very narrow desktop windows): bottom bar instead of rail.
     if (MediaQuery.sizeOf(context).width < compactWidth && items.length >= 2) {
-      return _CompactShell(items: items, index: index, child: child);
+      return _CompactShell(
+        items: items,
+        index: index,
+        iconsOnly: iconsOnly,
+        child: child,
+      );
     }
 
     // NavigationRail needs two or more destinations; a lone module (e.g.
@@ -40,13 +49,15 @@ class AppNavigationShell extends ConsumerWidget {
     final Widget destinations = items.length >= 2
         ? NavigationRail(
             selectedIndex: index >= 0 ? index : 0,
-            labelType: NavigationRailLabelType.all,
+            labelType: iconsOnly
+                ? NavigationRailLabelType.none
+                : NavigationRailLabelType.all,
             onDestinationSelected: (index) => context.go(items[index].route),
             destinations: [
               for (final item in items)
                 NavigationRailDestination(
-                  icon: item.icon,
-                  selectedIcon: item.selectedIcon,
+                  icon: withTooltip(item, item.icon),
+                  selectedIcon: withTooltip(item, item.selectedIcon),
                   label: Text(item.label),
                 ),
             ],
@@ -67,10 +78,15 @@ class AppNavigationShell extends ConsumerWidget {
                             data: IconThemeData(
                               color: theme.colorScheme.onSecondaryContainer,
                             ),
-                            child: item.selectedIcon,
+                            child: withTooltip(item, item.selectedIcon),
                           ),
-                          const SizedBox(height: 4),
-                          Text(item.label, style: theme.textTheme.labelMedium),
+                          if (!iconsOnly) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              item.label,
+                              style: theme.textTheme.labelMedium,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -86,7 +102,7 @@ class AppNavigationShell extends ConsumerWidget {
           Material(
             color: theme.colorScheme.surface,
             child: SizedBox(
-              width: 88,
+              width: iconsOnly ? 72 : 88,
               child: Column(
                 children: [
                   // Scrolls when the window is too short for every item.
@@ -122,11 +138,13 @@ class _CompactShell extends StatelessWidget {
   const _CompactShell({
     required this.items,
     required this.index,
+    required this.iconsOnly,
     required this.child,
   });
 
   final List<AppModule> items;
   final int index;
+  final bool iconsOnly;
   final Widget child;
 
   static const _maxPrimary = 4;
@@ -146,7 +164,11 @@ class _CompactShell extends StatelessWidget {
       body: child,
       bottomNavigationBar: NavigationBar(
         selectedIndex: selected,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        // Sideways: icons only; NavigationDestination shows the label as a
+        // tooltip.
+        labelBehavior: iconsOnly
+            ? NavigationDestinationLabelBehavior.alwaysHide
+            : NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: (i) {
           if (i < primary.length) {
             context.go(primary[i].route);

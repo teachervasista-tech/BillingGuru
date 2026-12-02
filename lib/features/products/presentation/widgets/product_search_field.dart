@@ -5,6 +5,7 @@ import '../../../cart/presentation/view_models/cart_view_model.dart';
 
 import '../view_models/product_view_model.dart';
 import 'product_list_item.dart';
+import '../../../../app/widgets/search_box.dart';
 
 class ProductSearchField extends ConsumerStatefulWidget {
   const ProductSearchField({super.key});
@@ -82,33 +83,35 @@ class _ProductSearchFieldState extends ConsumerState<ProductSearchField> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              labelText: 'Search product or barcode',
-              hintText: 'Type Coffee, Tea, or a barcode',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _searchController,
-                builder: (context, value, _) {
-                  if (value.text.isEmpty) {
-                    return const SizedBox.shrink();
-                  }
+          child: SearchBox(
+            child: TextField(
+              controller: _searchController,
+              decoration: InputDecoration(
+                labelText: 'Search product or barcode',
+                hintText: 'Type Coffee, Tea, or a barcode',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _searchController,
+                  builder: (context, value, _) {
+                    if (value.text.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
 
-                  return IconButton(
-                    tooltip: 'Clear search',
-                    icon: const Icon(Icons.clear),
-                    onPressed: _clearSearch,
-                  );
-                },
+                    return IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.clear),
+                      onPressed: _clearSearch,
+                    );
+                  },
+                ),
               ),
+              onChanged: (value) {
+                ref
+                    .read(productViewModelProvider.notifier)
+                    .search(value, includeCatalogMeta: false);
+              },
+              onSubmitted: _handleSubmittedValue,
             ),
-            onChanged: (value) {
-              ref
-                  .read(productViewModelProvider.notifier)
-                  .search(value, includeCatalogMeta: false);
-            },
-            onSubmitted: _handleSubmittedValue,
           ),
         ),
         Expanded(

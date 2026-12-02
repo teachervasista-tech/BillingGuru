@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/widgets/copyright_banner.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../products/presentation/widgets/product_category_pane.dart';
 import '../view_models/inventory_view_model.dart';
 import '../widgets/inventory_list_item.dart';
+import '../../../../app/widgets/search_box.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
   const InventoryScreen({super.key});
@@ -139,11 +139,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(
-                            'Inventory management',
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
                           _InventorySummaryCard(
                             label: 'Items',
                             value: '$itemCount',
@@ -201,7 +196,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            search,
+                            SearchBox(child: search),
                             const SizedBox(height: 8),
                             lowStock,
                           ],
@@ -209,7 +204,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                       }
                       return Row(
                         children: [
-                          Expanded(child: search),
+                          SearchBox.inRow(search),
                           const SizedBox(width: 16),
                           lowStock,
                         ],
@@ -275,7 +270,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: const CopyrightBanner(),
     );
   }
 }

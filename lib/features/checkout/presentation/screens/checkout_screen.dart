@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/widgets/copyright_banner.dart';
 import '../../../cart/presentation/view_models/cart_view_model.dart';
 import '../../domain/payment_option.dart';
 import '../../domain/sale.dart';
@@ -258,7 +257,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: const CopyrightBanner(),
     );
   }
 }

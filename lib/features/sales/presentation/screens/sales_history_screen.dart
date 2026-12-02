@@ -8,7 +8,6 @@ import 'package:billing_guru/core/printing/receipt_template_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/widgets/copyright_banner.dart';
 import '../../../../app/widgets/period_dropdown.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../auth/presentation/auth_providers.dart';
@@ -17,6 +16,7 @@ import '../widgets/return_items_dialog.dart';
 import '../../data/models/sale_summary.dart';
 import '../../domain/sales_period.dart';
 import '../view_models/sales_view_model.dart';
+import '../../../../app/widgets/search_box.dart';
 
 class SalesHistoryScreen extends ConsumerStatefulWidget {
   const SalesHistoryScreen({super.key});
@@ -73,18 +73,6 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Sales history',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    if (salesAsync.value case final state?)
-                      Text(
-                        '${state.sales.length} '
-                        'sale${state.sales.length == 1 ? '' : 's'}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    const SizedBox(height: 16),
                     _buildSearchAndPeriodRow(salesAsync.value?.period),
                     const SizedBox(height: 16),
                     Expanded(
@@ -109,21 +97,40 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                             return const _EmptySalesView();
                           }
 
-                          return RefreshIndicator(
-                            onRefresh: () {
-                              return ref
-                                  .read(salesViewModelProvider.notifier)
-                                  .loadSales();
-                            },
-                            child: ListView.builder(
-                              padding: const EdgeInsets.only(right: 16),
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              itemCount: salesState.sales.length,
-                              itemBuilder: (context, index) {
-                                return SaleListTile(
-                                  sale: salesState.sales[index],
-                                );
-                              },
+                          // Spreadsheet look: header row, then one
+                          // bordered row per sale.
+                          return DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .outlineVariant,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const SalesTableHeader(),
+                                Expanded(
+                                  child: RefreshIndicator(
+                                    onRefresh: () {
+                                      return ref
+                                          .read(salesViewModelProvider.notifier)
+                                          .loadSales();
+                                    },
+                                    child: ListView.builder(
+                                      physics:
+                                          const AlwaysScrollableScrollPhysics(),
+                                      itemCount: salesState.sales.length,
+                                      itemBuilder: (context, index) {
+                                        return SaleListTile(
+                                          sale: salesState.sales[index],
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         },
@@ -136,7 +143,6 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: const CopyrightBanner(),
     );
   }
 
@@ -174,7 +180,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              searchField,
+              SearchBox(child: searchField),
               const SizedBox(height: 8),
               Align(alignment: Alignment.centerLeft, child: periodDropdown),
             ],
@@ -182,7 +188,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
         }
         return Row(
           children: [
-            Expanded(child: searchField),
+            SearchBox.inRow(searchField),
             const SizedBox(width: 16),
             periodDropdown,
           ],
@@ -216,92 +222,173 @@ Future<void> reprintSaleReceipt(
   );
 }
 
+/// Column widths shared by [SalesTableHeader] and [SaleListTile], so the
+/// sales list reads like a spreadsheet.
+const _invoiceFlex = 5;
+const _dateFlex = 4;
+const _amountFlex = 3;
+
+/// Reprint and View (48 px touch targets each). Phones show only View: the
+/// sale dialog it opens has Reprint, and the columns need the room.
+double _actionsWidth(BuildContext context) =>
+    Breakpoints.isCompact(context) ? 48 : 96;
+
+/// Header row above a list of [SaleListTile]s.
+class SalesTableHeader extends StatelessWidget {
+  const SalesTableHeader({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.labelLarge?.copyWith(
+      fontWeight: FontWeight.bold,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Container(
+      key: const Key('salesTableHeader'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        border: Border(
+          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: _invoiceFlex,
+            child: Text('Invoice', style: style),
+          ),
+          Expanded(
+            flex: _dateFlex,
+            child: Text('Date', style: style),
+          ),
+          Expanded(
+            flex: _amountFlex,
+            child: Text('Amount', style: style, textAlign: TextAlign.end),
+          ),
+          SizedBox(width: _actionsWidth(context)),
+        ],
+      ),
+    );
+  }
+}
+
+/// One sale as a table row: invoice, date, amount, reprint and view.
+/// Tapping the row opens the sale.
 class SaleListTile extends ConsumerWidget {
   const SaleListTile({required this.sale, super.key});
 
   final SaleSummary sale;
 
-  String formatDate(DateTime value) {
+  /// `2.12.2026 09:30`; with [short] (phones) `2.12.26 09:30`.
+  String formatDate(DateTime value, {bool short = false}) {
     final local = value.toLocal();
 
     String twoDigits(int number) {
       return number.toString().padLeft(2, '0');
     }
 
-    return '${local.day}.${twoDigits(local.month)}.'
-        '${local.year} '
+    final year = short ? twoDigits(local.year % 100) : '${local.year}';
+    return '${local.day}.${twoDigits(local.month)}.$year '
         '${twoDigits(local.hour)}:${twoDigits(local.minute)}';
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = ref.watch(currencyProvider);
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final completed = sale.status == SaleStatus.completed;
+    final compact = Breakpoints.isCompact(context);
 
     void viewSale() => showDialog<void>(
       context: context,
       builder: (dialogContext) => SaleDetailsDialog(sale: sale),
     );
 
-    // Same card as a product in the product catalog (ProductListItem):
-    // icon on the left, bold title, three detail lines, amount and actions
-    // on the right; tapping the card opens the sale.
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: ListTile(
-        minTileHeight: 88,
-        titleAlignment: ListTileTitleAlignment.center,
+    const compactButton = BoxConstraints.tightFor(width: 36, height: 36);
+
+    return Material(
+      color: colorScheme.surface,
+      child: InkWell(
         onTap: viewSale,
-        leading: Container(
-          width: 56,
-          height: 88,
+        child: Container(
+          padding: const EdgeInsets.only(left: 12),
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(8),
+            border: Border(
+              bottom: BorderSide(color: colorScheme.outlineVariant),
+            ),
           ),
-          child: Icon(Icons.receipt_long, color: colorScheme.onSurfaceVariant),
-        ),
-        title: Text(
-          sale.invoiceNumber,
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            decoration: sale.status == SaleStatus.voided
-                ? TextDecoration.lineThrough
-                : null,
+          child: Row(
+            children: [
+              Expanded(
+                flex: _invoiceFlex,
+                child: Text(
+                  completed
+                      ? sale.invoiceNumber
+                      : '${sale.invoiceNumber} (${sale.status.label})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    decoration: sale.status == SaleStatus.voided
+                        ? TextDecoration.lineThrough
+                        : null,
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: _dateFlex,
+                child: Text(
+                  formatDate(sale.createdAt, short: compact),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              Expanded(
+                flex: _amountFlex,
+                child: Text(
+                  CurrencyFormatter.formatCents(
+                    sale.netTotalCents,
+                    currency: currency,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: completed ? null : colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: _actionsWidth(context),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (!compact)
+                      IconButton(
+                        tooltip: 'Reprint receipt',
+                        constraints: compactButton,
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.print_outlined),
+                        onPressed: () => reprintSaleReceipt(context, ref, sale),
+                      ),
+                    IconButton(
+                      tooltip: 'View sale',
+                      constraints: compactButton,
+                      padding: EdgeInsets.zero,
+                      iconSize: 20,
+                      icon: const Icon(Icons.visibility_outlined),
+                      onPressed: viewSale,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-        subtitle: Text(
-          'Date: ${formatDate(sale.createdAt)}\n'
-          'Payment: ${sale.paymentMethod}\n'
-          '${completed ? 'Customer: ${sale.customerName ?? 'Walk-in'}' : 'Status: ${sale.status.label}'}',
-        ),
-        isThreeLine: true,
-        trailing: Wrap(
-          spacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              CurrencyFormatter.formatCents(
-                sale.netTotalCents,
-                currency: currency,
-              ),
-              style: TextStyle(
-                color: completed ? colorScheme.primary : colorScheme.error,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Reprint receipt',
-              icon: const Icon(Icons.print_outlined),
-              onPressed: () => reprintSaleReceipt(context, ref, sale),
-            ),
-            IconButton(
-              tooltip: 'View sale',
-              icon: const Icon(Icons.visibility_outlined),
-              onPressed: viewSale,
-            ),
-          ],
         ),
       ),
     );

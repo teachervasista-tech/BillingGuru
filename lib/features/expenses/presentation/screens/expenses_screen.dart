@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/widgets/copyright_banner.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../../app/widgets/period_dropdown.dart';
 import '../../../../core/currency/currency_formatter.dart';
@@ -15,6 +14,7 @@ import '../expense_providers.dart';
 import '../widgets/category_spend_card.dart';
 import '../widgets/expense_form_dialog.dart';
 import '../widgets/recurring_expenses_dialog.dart';
+import '../../../../app/widgets/search_box.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({super.key});
@@ -118,7 +118,6 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Add expense'),
       ),
-      bottomNavigationBar: const CopyrightBanner(),
       body: ScrollWhenShort(
         child: Padding(
           padding: Breakpoints.pagePadding(context),
@@ -135,23 +134,24 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   Flexible(
                     // Loose flex in a column would need a bounded height.
                     flex: compact ? 0 : 1,
-                    fit: compact ? FlexFit.loose : FlexFit.tight,
-                    child: TextField(
-                      controller: _search,
-                      decoration: InputDecoration(
-                        labelText: 'Search expenses',
-                        hintText: 'Vendor, note or reference',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: IconButton(
-                          tooltip: 'Clear search',
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            _search.clear();
-                            viewModel.search('');
-                          },
+                    child: SearchBox(
+                      child: TextField(
+                        controller: _search,
+                        decoration: InputDecoration(
+                          labelText: 'Search expenses',
+                          hintText: 'Vendor, note or reference',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _search.clear();
+                              viewModel.search('');
+                            },
+                          ),
                         ),
+                        onChanged: viewModel.search,
                       ),
-                      onChanged: viewModel.search,
                     ),
                   ),
                   const SizedBox(width: 16, height: 8),

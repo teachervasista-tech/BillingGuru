@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/config/app_platform.dart';
+
 /// Layout breakpoints shared by every screen. One code base serves Windows
 /// windows, Android tablets and Android phones.
 abstract final class Breakpoints {
@@ -13,6 +15,14 @@ abstract final class Breakpoints {
   /// side-by-side controls should stack.
   static bool isCompactOrLargeText(BuildContext context) =>
       isCompact(context) || MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+  /// A phone held sideways (not a tablet): navigation and tabs show icons
+  /// only, with the label as a tooltip (long-press, or hover with a mouse).
+  static bool iconsOnlyNavigation(BuildContext context) {
+    if (!AppPlatform.isMobile) return false;
+    final size = MediaQuery.sizeOf(context);
+    return size.width > size.height && size.shortestSide < compact;
+  }
 
   /// Outer padding of a screen body: tighter on phones.
   static EdgeInsets pagePadding(BuildContext context) =>

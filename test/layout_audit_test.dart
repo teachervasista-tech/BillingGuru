@@ -42,7 +42,6 @@ const _routes = [
   '/customers',
   '/sales',
   '/expenses',
-  '/reports',
   '/inventory',
   '/settings',
 ];

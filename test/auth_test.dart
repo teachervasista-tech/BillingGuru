@@ -3,6 +3,8 @@ import 'package:billing_guru/app/modules.dart';
 import 'package:billing_guru/core/config/app_features.dart';
 import 'package:billing_guru/core/database/app_database.dart';
 import 'package:billing_guru/core/database/migrations.dart';
+import 'package:billing_guru/core/settings/app_settings_provider.dart';
+import 'package:billing_guru/core/tax/tax_rate_provider.dart';
 import 'package:billing_guru/features/auth/data/user_service.dart';
 import 'package:billing_guru/features/auth/presentation/auth_providers.dart';
 import 'package:billing_guru/features/checkout/data/repositories/checkout_repository.dart';
@@ -15,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/test_container.dart';
 
@@ -226,13 +229,7 @@ void main() {
 
     test('installer: only Settings, landing there', () {
       expect(landingRoute(features, testInstaller), '/settings');
-      for (final route in [
-        '/home',
-        '/pos',
-        '/sales',
-        '/expenses',
-        '/reports',
-      ]) {
+      for (final route in ['/home', '/pos', '/sales', '/expenses']) {
         expect(
           moduleRouteRedirect(route, features, testInstaller),
           '/settings',
@@ -242,12 +239,12 @@ void main() {
       expect(moduleRouteRedirect('/settings', features, testInstaller), isNull);
     });
 
-    test('admin: everything; seller: no expenses or reports', () {
-      for (final route in ['/settings', '/expenses', '/reports', '/pos']) {
+    test('admin: everything; seller: no expenses', () {
+      for (final route in ['/settings', '/expenses', '/pos']) {
         expect(moduleRouteRedirect(route, features, testAdmin), isNull);
       }
       expect(moduleRouteRedirect('/settings', features, testSeller), isNull);
-      for (final route in ['/expenses', '/reports']) {
+      for (final route in ['/expenses']) {
         expect(
           moduleRouteRedirect(route, features, testSeller),
           '/home',
@@ -375,6 +372,7 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       rootBundle.clear();
+      SharedPreferences.setMockInitialValues({});
 
       final database = createTestDatabase();
       final container = await createTestContainer(database: database);
@@ -400,14 +398,18 @@ void main() {
         await tester.enterText(field, text);
       }
 
-      Future<void> submit() async {
-        final button = find.byKey(const Key('regSubmit'));
+      Future<void> press(String key) async {
+        // A focused field scrolls itself back into view; let go of it first.
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        final button = find.byKey(Key(key));
         await tester.ensureVisible(button);
         await tester.pumpAndSettle();
         await tester.tap(button);
         await tester.pumpAndSettle();
       }
 
+      // Step 1: account.
       await fill('regFirstName', 'Asha');
       await fill('regLastName', 'Rao');
       await fill('regEmail', 'asha@example.com');
@@ -415,12 +417,54 @@ void main() {
       await fill('regUsername', 'owner');
       await fill('regPassword', 'secret12');
       await fill('regConfirmPassword', 'secret13');
-      await submit();
+      await press('regNext');
       expect(find.text('Passwords do not match.'), findsOneWidget);
-      expect(await container.read(userServiceProvider).hasAdmin(), isFalse);
+      expect(find.text('Step 1 of 5'), findsOneWidget);
 
       await fill('regConfirmPassword', 'secret12');
-      await submit();
+      await press('regNext');
+
+      // Step 2: business details, without the Regional section.
+      expect(find.text('Step 2 of 5'), findsOneWidget);
+      expect(find.text('Your business'), findsOneWidget);
+      expect(find.text('Regional'), findsNothing);
+      await fill('businessNameField', '');
+      await press('regNext');
+      expect(find.text('Enter the business name.'), findsOneWidget);
+      await fill('businessNameField', 'Asha Stores');
+      await press('regNext');
+
+      // Step 3: tax, off until switched on.
+      expect(find.text('Step 3 of 5'), findsOneWidget);
+      expect(find.byKey(const Key('regTaxRate')), findsNothing);
+      await press('regChargeTax');
+      await fill('regTaxRate', '0');
+      await press('regNext');
+      expect(find.textContaining('from 1 to 100'), findsOneWidget);
+      await fill('regTaxRate', '5');
+      await press('regNext');
+
+      // Step 4: logo and description.
+      expect(find.text('Step 4 of 5'), findsOneWidget);
+      expect(find.byKey(const Key('chooseCompanyLogo')), findsOneWidget);
+      await fill('businessDescriptionField', 'Fresh groceries since 1998');
+
+      // Back keeps what was typed.
+      await press('regBack');
+      expect(find.text('Step 3 of 5'), findsOneWidget);
+      await press('regNext');
+
+      // Step 5: printer, then create. Nothing is saved before this.
+      await press('regNext');
+      expect(find.text('Step 5 of 5'), findsOneWidget);
+      expect(find.text('Bill receipt template'), findsOneWidget);
+      expect(await container.read(userServiceProvider).hasAdmin(), isFalse);
+      await press('regSubmit');
+
+      final settings = container.read(appSettingsProvider);
+      expect(settings.business.name, 'Asha Stores');
+      expect(settings.business.description, 'Fresh groceries since 1998');
+      expect(container.read(defaultTaxRateProvider), 5);
 
       // Login screen, with the new user ID filled in and no installer hint.
       expect(
@@ -511,7 +555,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Installer lands on Settings: system tabs and Users only.
-      for (final label in ['Business', 'Printer', 'Modules', 'Data', 'Users']) {
+      for (final label in ['Business', 'Printer', 'Data', 'Users']) {
         expect(tab(label), findsOneWidget, reason: label);
       }
       expect(tab('Product categories'), findsNothing);

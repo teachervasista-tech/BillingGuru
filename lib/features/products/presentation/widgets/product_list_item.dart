@@ -54,6 +54,49 @@ class ProductListItem extends ConsumerWidget {
     final availableStock = product.stockQuantity - inCart;
     final isOutOfStock = availableStock <= 0;
 
+    // PoS: picture, name, price and Add only.
+    if (showAddToCart && !showManagementActions) {
+      return Card(
+        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: ListTile(
+          key: Key('posProduct-${product.id}'),
+          leading: ProductThumbnail(
+            imagePath: product.imagePath,
+            width: 44,
+            height: 44,
+          ),
+          title: Text(
+            product.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          subtitle: isOutOfStock
+              ? Text('Out of stock', style: TextStyle(color: colorScheme.error))
+              : null,
+          trailing: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                formatMoney(ref, product.priceCents),
+                style: TextStyle(
+                  color: colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              FilledButton(
+                onPressed: isOutOfStock
+                    ? null
+                    : () => ref.read(cartProvider.notifier).addProduct(product),
+                child: const Text('Add'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: ListTile(

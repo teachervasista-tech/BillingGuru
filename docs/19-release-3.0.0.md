@@ -61,6 +61,34 @@ Drive**. The last 30 days are kept in a "Katha Pustakam backups" folder;
 offline go up the next time there is internet. Details and the one-time
 Google Cloud setup: [Google Drive backup](./20-google-drive-backup.md).
 
+### Guided setup on a new phone
+
+A phone that is set up on its own (not paired with a PC) now walks the owner
+through five steps: admin account → business details (as in Settings →
+Business, without Regional) → tax (switch on to enter the rate) → logo and a
+short description → receipt printer. Nothing is saved until **Create
+account** on the last step. The logo is also used as the receipt logo.
+
+### Simpler screens (PC and phones)
+
+- **Home** shows the shop's logo, name and description instead of the fixed
+  picture and text; change them in Settings → Business → Home screen.
+- The copyright line is shown on Home only.
+- No page heading above the search box, and search boxes are narrower.
+- **PoS:** each product shows its picture, name, price and Add; code and
+  category are gone. On phones the cart closes when you go to payment or
+  print, so the PoS screen is ready for the next customer.
+- **Sales** is a table: Invoice, Date, Amount (customer and payment are in
+  the sale's details). On phones the row has View only; Reprint is in the
+  sale's details.
+- **Reports** page removed. The same report cards stay on the Dashboard.
+- Settings → **Modules** tab removed. Modules keep the on/off state they had.
+- **Phones held sideways:** the menu and Settings tabs show icons only; touch
+  and hold an icon for its name.
+- **Add expense** on phones: **Take photo** photographs the receipt.
+- Backup files are now named `katha-pustakam-…zip`. Older `billing-guru-…`
+  backups still restore and are cleaned up as usual.
+
 ### Limits of this version
 
 - Phones and the PC must be on the same Wi-Fi/network. Sync over the internet
@@ -95,5 +123,7 @@ Google Cloud setup: [Google Drive backup](./20-google-drive-backup.md).
   through `google_sign_in` 7. Needs the OAuth clients described in
   [Google Drive backup](./20-google-drive-backup.md); hidden until
   `GoogleDriveConfig.webClientId` is set.
+- Home logo: `branding/company_logo` in the app's files (part of backups);
+  description: setting `business.description`.
 - New packages: `qr_flutter`, `play_install_referrer`, `google_sign_in`,
-  `google_sign_in_platform_interface`.
+  `google_sign_in_platform_interface`, `image_picker`.

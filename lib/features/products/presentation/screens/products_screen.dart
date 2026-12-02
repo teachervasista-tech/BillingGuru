@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/widgets/copyright_banner.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../view_models/product_view_model.dart';
@@ -9,6 +8,7 @@ import '../widgets/inactive_product_list_item.dart';
 import '../widgets/product_category_pane.dart';
 import '../widgets/product_form_dialog.dart';
 import '../widgets/product_list_item.dart';
+import '../../../../app/widgets/search_box.dart';
 
 class ProductsScreen extends ConsumerStatefulWidget {
   const ProductsScreen({super.key});
@@ -79,8 +79,6 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeader(context, productsAsync.asData?.value),
-                const SizedBox(height: 16),
                 _buildSearchAndFilterRow(ref),
                 const SizedBox(height: 16),
                 Expanded(child: _buildProductBody(context, ref, productsAsync)),
@@ -89,32 +87,6 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: const CopyrightBanner(),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context, ProductState? productState) {
-    final productCount = productState == null
-        ? null
-        : (_showInactive
-              ? productState.inactiveProducts.length
-              : productState.products.length);
-
-    // "Add product" is the floating button (bottom right), as on Expenses.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Product catalog',
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        if (productCount != null)
-          Text(
-            '$productCount products',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-      ],
     );
   }
 
@@ -156,7 +128,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              searchField,
+              SearchBox(child: searchField),
               Align(alignment: Alignment.centerLeft, child: inactiveFilter),
             ],
           );
@@ -164,7 +136,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
         return Row(
           children: [
-            Expanded(child: searchField),
+            SearchBox.inRow(searchField),
             const SizedBox(width: 16),
             inactiveFilter,
           ],

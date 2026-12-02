@@ -6,21 +6,48 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme.dart';
 import '../../../../app/widgets/section_card.dart';
 import '../../../../core/currency/currency.dart';
+import '../../../../core/printing/receipt_logo_processor.dart';
 import '../../../../core/settings/app_settings_provider.dart';
+import '../../../../core/settings/company_logo.dart';
 import '../../../checkout/domain/invoice_sequence.dart';
+import 'company_logo_picker.dart';
 
-/// Business identity, regional and numbering settings that used to require
-/// editing files under assets/config and rebuilding the app.
-class BusinessSettingsTab extends ConsumerStatefulWidget {
+/// Settings → Business: business identity, Home screen logo and
+/// description, regional and numbering settings.
+class BusinessSettingsTab extends StatelessWidget {
   const BusinessSettingsTab({super.key});
 
   @override
-  ConsumerState<BusinessSettingsTab> createState() =>
-      _BusinessSettingsTabState();
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(24),
+    children: const [BusinessSettingsForm()],
+  );
 }
 
-class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
+/// The Business settings as a column of cards. Registration on a phone
+/// shows it without the Regional and Home screen sections and without its
+/// own save button, and saves it through [BusinessSettingsFormState.save].
+class BusinessSettingsForm extends ConsumerStatefulWidget {
+  const BusinessSettingsForm({
+    super.key,
+    this.includeRegional = true,
+    this.includeHomeScreen = true,
+    this.showSaveButton = true,
+  });
+
+  final bool includeRegional;
+  final bool includeHomeScreen;
+  final bool showSaveButton;
+
+  @override
+  ConsumerState<BusinessSettingsForm> createState() =>
+      BusinessSettingsFormState();
+}
+
+class BusinessSettingsFormState extends ConsumerState<BusinessSettingsForm> {
   final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _description;
+  bool _logoBusy = false;
   late final TextEditingController _name;
   late final TextEditingController _addressLine1;
   late final TextEditingController _addressLine2;
@@ -46,6 +73,7 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
     _postalCode = TextEditingController(text: business.postalCode);
     _phone = TextEditingController(text: business.phone);
     _taxId = TextEditingController(text: business.taxId);
+    _description = TextEditingController(text: business.description);
     _lowStock = TextEditingController(text: '${_draft.lowStockThreshold}');
   }
 
@@ -55,6 +83,7 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
       controller.dispose();
     }
     _lowStock.dispose();
+    _description.dispose();
     super.dispose();
   }
 
@@ -69,28 +98,45 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
     _taxId,
   ];
 
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+  /// Checks the fields and shows their errors.
+  bool validate() => _formKey.currentState!.validate();
+
+  /// Saves the form. Starts from the settings as they are now, so other
+  /// settings saved meanwhile (e.g. the receipt logo) are kept.
+  Future<void> save() async {
+    final current = ref.read(appSettingsProvider);
+    await ref
+        .read(appSettingsProvider.notifier)
+        .save(
+          current.copyWith(
+            business: current.business.copyWith(
+              name: _name.text.trim(),
+              addressLine1: _addressLine1.text.trim(),
+              addressLine2: _addressLine2.text.trim(),
+              city: _city.text.trim(),
+              state: _state.text.trim(),
+              postalCode: _postalCode.text.trim(),
+              phone: _phone.text.trim(),
+              taxId: _taxId.text.trim(),
+              description: widget.includeHomeScreen
+                  ? _description.text.trim()
+                  : null,
+            ),
+            currencyCode: _draft.currencyCode,
+            financialYearStartMonth: _draft.financialYearStartMonth,
+            invoiceSequence: _draft.invoiceSequence,
+            colorThemeId: _draft.colorThemeId,
+            lowStockThreshold: int.parse(_lowStock.text.trim()),
+          ),
+        );
+  }
+
+  Future<void> _saveFromButton() async {
+    if (!validate()) return;
     setState(() => _saving = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(appSettingsProvider.notifier)
-          .save(
-            _draft.copyWith(
-              business: BusinessDetails(
-                name: _name.text.trim(),
-                addressLine1: _addressLine1.text.trim(),
-                addressLine2: _addressLine2.text.trim(),
-                city: _city.text.trim(),
-                state: _state.text.trim(),
-                postalCode: _postalCode.text.trim(),
-                phone: _phone.text.trim(),
-                taxId: _taxId.text.trim(),
-              ),
-              lowStockThreshold: int.parse(_lowStock.text.trim()),
-            ),
-          );
+      await save();
       messenger.showSnackBar(
         const SnackBar(content: Text('Business settings saved')),
       );
@@ -100,6 +146,32 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
       );
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  /// The logo is saved straight away (it is a file, not a form field).
+  Future<void> _changeLogo(Uint8List? bytes) async {
+    setState(() => _logoBusy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (bytes == null) {
+        await removeCompanyLogo(ref);
+      } else {
+        await saveCompanyLogo(ref, bytes);
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Logo saved. It is also printed on receipts.'),
+          ),
+        );
+      }
+    } on LogoProcessingException catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Unable to save the logo: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _logoBusy = false);
     }
   }
 
@@ -128,8 +200,8 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
 
     return Form(
       key: _formKey,
-      child: ListView(
-        padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionCard(
             title: 'Business details',
@@ -225,64 +297,87 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          SectionCard(
-            title: 'Regional',
-            child: Wrap(
-              spacing: 16,
-              runSpacing: 16,
-              children: [
-                SizedBox(
-                  width: 240,
-                  child: DropdownButtonFormField<String>(
-                    // Large text: shorten the value, don't overflow.
-                    isExpanded: true,
-                    initialValue: AppCurrency.fromCode(_draft.currencyCode)
-                        .code,
-                    decoration: const InputDecoration(
-                      labelText: 'Currency',
-                      prefixIcon: Icon(Icons.payments_outlined),
-                    ),
-                    items: [
-                      for (final currency in AppCurrency.supported)
-                        DropdownMenuItem(
-                          value: currency.code,
-                          child: Text(currency.displayName),
-                        ),
-                    ],
-                    onChanged: (code) => setState(
-                      () => _draft = _draft.copyWith(currencyCode: code),
-                    ),
+          if (widget.includeHomeScreen) ...[
+            const SizedBox(height: 16),
+            SectionCard(
+              title: 'Home screen',
+              description:
+                  'Your logo and a few words about the business, shown on the '
+                  'Home screen. The logo is also printed on receipts.',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CompanyLogoPicker(
+                    logo: ref.watch(companyLogoProvider).value,
+                    enabled: !_logoBusy,
+                    onChanged: _changeLogo,
                   ),
-                ),
-                SizedBox(
-                  width: 240,
-                  child: DropdownButtonFormField<int>(
-                    isExpanded: true,
-                    initialValue: _draft.financialYearStartMonth,
-                    decoration: const InputDecoration(
-                      labelText: 'Financial year starts in',
-                      prefixIcon: Icon(Icons.calendar_month_outlined),
-                    ),
-                    items: [
-                      for (var month = 1; month <= 12; month++)
-                        DropdownMenuItem(
-                          value: month,
-                          child: Text(
-                            DateFormat.MMMM().format(DateTime(2000, month)),
+                  const SizedBox(height: 16),
+                  CompanyDescriptionField(controller: _description),
+                ],
+              ),
+            ),
+          ],
+          if (widget.includeRegional) ...[
+            const SizedBox(height: 16),
+            SectionCard(
+              title: 'Regional',
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  SizedBox(
+                    width: 240,
+                    child: DropdownButtonFormField<String>(
+                      // Large text: shorten the value, don't overflow.
+                      isExpanded: true,
+                      initialValue: AppCurrency.fromCode(_draft.currencyCode)
+                          .code,
+                      decoration: const InputDecoration(
+                        labelText: 'Currency',
+                        prefixIcon: Icon(Icons.payments_outlined),
+                      ),
+                      items: [
+                        for (final currency in AppCurrency.supported)
+                          DropdownMenuItem(
+                            value: currency.code,
+                            child: Text(currency.displayName),
                           ),
-                        ),
-                    ],
-                    onChanged: (month) => setState(
-                      () => _draft = _draft.copyWith(
-                        financialYearStartMonth: month,
+                      ],
+                      onChanged: (code) => setState(
+                        () => _draft = _draft.copyWith(currencyCode: code),
                       ),
                     ),
                   ),
-                ),
-              ],
+                  SizedBox(
+                    width: 240,
+                    child: DropdownButtonFormField<int>(
+                      isExpanded: true,
+                      initialValue: _draft.financialYearStartMonth,
+                      decoration: const InputDecoration(
+                        labelText: 'Financial year starts in',
+                        prefixIcon: Icon(Icons.calendar_month_outlined),
+                      ),
+                      items: [
+                        for (var month = 1; month <= 12; month++)
+                          DropdownMenuItem(
+                            value: month,
+                            child: Text(
+                              DateFormat.MMMM().format(DateTime(2000, month)),
+                            ),
+                          ),
+                      ],
+                      onChanged: (month) => setState(
+                        () => _draft = _draft.copyWith(
+                          financialYearStartMonth: month,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 16),
           SectionCard(
             title: 'Invoice numbering',
@@ -354,17 +449,44 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              onPressed: _saving ? null : _save,
-              icon: const Icon(Icons.save_outlined),
-              label: const Text('Save business settings'),
+          if (widget.showSaveButton) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                onPressed: _saving ? null : _saveFromButton,
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Save business settings'),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// A short description of the business, shown on the Home screen.
+class CompanyDescriptionField extends StatelessWidget {
+  const CompanyDescriptionField({super.key, required this.controller});
+
+  final TextEditingController controller;
+
+  static const maxLength = 200;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    key: const Key('businessDescriptionField'),
+    controller: controller,
+    maxLength: maxLength,
+    minLines: 2,
+    maxLines: 4,
+    textCapitalization: TextCapitalization.sentences,
+    decoration: const InputDecoration(
+      labelText: 'About the business',
+      hintText: 'e.g. Fresh groceries and daily needs since 1998',
+      prefixIcon: Icon(Icons.info_outline),
+      alignLabelWithHint: true,
+    ),
+  );
 }

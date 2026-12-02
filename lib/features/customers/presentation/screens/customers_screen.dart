@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../app/widgets/copyright_banner.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../../core/currency/currency_formatter.dart';
 import '../../../../core/currency/currency_provider.dart';
@@ -10,6 +9,7 @@ import '../../../sales/presentation/screens/sales_history_screen.dart';
 import '../../domain/customer.dart';
 import '../customer_providers.dart';
 import '../widgets/customer_dialogs.dart';
+import '../../../../app/widgets/search_box.dart';
 
 class CustomersScreen extends ConsumerStatefulWidget {
   const CustomersScreen({super.key});
@@ -32,7 +32,6 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Customers')),
-      bottomNavigationBar: const CopyrightBanner(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
           final created = await showCustomerFormDialog(context);
@@ -46,12 +45,14 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Search customers',
-                  prefixIcon: Icon(Icons.search),
+              SearchBox(
+                child: TextField(
+                  decoration: const InputDecoration(
+                    labelText: 'Search customers',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                  onChanged: ref.read(customerSearchProvider.notifier).set,
                 ),
-                onChanged: ref.read(customerSearchProvider.notifier).set,
               ),
               const SizedBox(height: 12),
               Expanded(
@@ -264,7 +265,9 @@ class _CustomerDetails extends ConsumerWidget {
           data: (sales) => sales.isEmpty
               ? const Text('No purchases yet.')
               : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const SalesTableHeader(),
                     for (final sale in sales) SaleListTile(sale: sale),
                   ],
                 ),

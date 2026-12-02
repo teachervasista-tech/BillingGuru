@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../../../../app/widgets/copyright_banner.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../../core/currency/currency_formatter.dart';
 import '../../../../core/currency/currency_provider.dart';
@@ -251,12 +250,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 ),
               ],
             ),
-      bottomNavigationBar: _useCartBar(context)
-          ? const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [_CartBar(), CopyrightBanner()],
-            )
-          : const CopyrightBanner(),
+      bottomNavigationBar: _useCartBar(context) ? const _CartBar() : null,
     );
   }
 }
@@ -313,7 +307,7 @@ class _CartBar extends ConsumerWidget {
         heightFactor: 0.9,
         child: Consumer(
           builder: (context, ref, _) =>
-              _CartPanel(cart: ref.watch(cartProvider)),
+              _CartPanel(cart: ref.watch(cartProvider), inSheet: true),
         ),
       ),
     );
@@ -337,16 +331,7 @@ class _ProductsPanel extends ConsumerWidget {
           minHeight: 360,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(
-                  'Products',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ),
-              const Expanded(child: ProductSearchField()),
-            ],
+            children: [const Expanded(child: ProductSearchField())],
           ),
         ),
       ),
@@ -355,9 +340,10 @@ class _ProductsPanel extends ConsumerWidget {
 }
 
 class _CartPanel extends StatelessWidget {
-  const _CartPanel({required this.cart});
+  const _CartPanel({required this.cart, this.inSheet = false});
 
   final List<CartItem> cart;
+  final bool inSheet;
 
   @override
   Widget build(BuildContext context) {
@@ -386,7 +372,7 @@ class _CartPanel extends StatelessWidget {
                       },
                     ),
             ),
-            const CartSummary(),
+            CartSummary(inSheet: inSheet),
           ],
         ),
       ),

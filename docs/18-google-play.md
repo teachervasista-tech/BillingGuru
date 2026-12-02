@@ -1,4 +1,4 @@
-# Publishing Billing Guru on Google Play
+# Publishing Katha Pustakam on Google Play
 
 One code base builds both the Windows desktop app and the Android app on
 Google Play. This page covers the Android/Play side.
@@ -56,7 +56,7 @@ refuses such bundles.
 
 ### 2. Play Console
 
-1. Create the app: name **Billing Guru**, type *App*, **Paid**. On Play, a
+1. Create the app: name **Katha Pustakam**, type *App*, **Paid**. On Play, a
    paid app can never be made free later without a new listing, and a free
    app can't be made paid.
 2. Set the price under *Monetize → Products → App pricing*. Selling paid
@@ -114,7 +114,7 @@ The Windows package is built exactly as before
   - Data is backed up by Android's own Google backup if the user has it
     turned on. That is Android's backup, not data collected by the app.
 - **Financial features declaration:** none of the listed financial
-  services. Billing Guru is point-of-sale bookkeeping and does not move
+  services. Katha Pustakam is point-of-sale bookkeeping and does not move
   money.
 
 ### Short description (80 characters max)
@@ -123,7 +123,7 @@ The Windows package is built exactly as before
 
 ### Full description (draft)
 
-> Billing Guru is a point-of-sale and billing app for small shops,
+> Katha Pustakam is a point-of-sale and billing app for small shops,
 > restaurants and retailers. It works fully offline: your data stays on
 > your device.
 >
@@ -136,7 +136,7 @@ The Windows package is built exactly as before
 > • Automatic daily backups, copied to your own Google Drive if you connect it
 > • Export reports to CSV for Excel
 >
-> One purchase, no subscription, no ads. The same Billing Guru is available
+> One purchase, no subscription, no ads. The same Katha Pustakam is available
 > for Windows PCs.
 
 ### Graphics needed
@@ -148,9 +148,9 @@ The Windows package is built exactly as before
 
 ## Privacy policy (draft)
 
-> **Billing Guru: Privacy Policy**
+> **Katha Pustakam: Privacy Policy**
 >
-> Billing Guru stores all information you enter (products, sales,
+> Katha Pustakam stores all information you enter (products, sales,
 > customers, expenses, images and settings) only on your device. We
 > (Vasista Technologies) do not collect, receive, sell or share any
 > personal or business data.

@@ -78,7 +78,7 @@ class _DataSettingsTabState extends ConsumerState<DataSettingsTab> {
   Future<void> _saveCopyAs() => _run(() async {
     final stamp = DateFormat('yyyyMMdd-HHmm').format(DateTime.now());
     final message = await saveOrShareFile(
-      suggestedName: 'billing-guru-backup-$stamp.zip',
+      suggestedName: 'katha-pustakam-backup-$stamp.zip',
       typeGroup: const XTypeGroup(label: 'Backup', extensions: ['zip']),
       mimeType: 'application/zip',
       bytes: () => ref.read(backupServiceProvider).createArchive(),

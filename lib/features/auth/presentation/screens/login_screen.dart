@@ -15,11 +15,15 @@ class AuthCard extends ConsumerWidget {
     required this.title,
     required this.child,
     this.subtitle,
+    this.maxWidth = 420,
   });
 
   final String title;
   final String? subtitle;
   final Widget child;
+
+  /// Wider for multi-field setup steps (phone registration).
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,7 +37,7 @@ class AuthCard extends ConsumerWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: BoxConstraints(maxWidth: maxWidth),
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(28),

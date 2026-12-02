@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../../core/config/app_platform.dart';
 import '../../../../core/currency/money_input.dart';
 import '../../../../core/storage/app_file_storage.dart';
 import '../../../../core/storage/open_file.dart';
@@ -87,6 +91,40 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
       extensions: AppFileStorage.attachmentExtensions,
     );
     if (path != null) setState(() => _attachmentPath = path);
+  }
+
+  /// Mobile: photograph the receipt with the camera.
+  Future<void> _takePhoto() async {
+    final XFile? photo;
+    try {
+      photo = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 2000,
+        maxHeight: 2000,
+        imageQuality: 80,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Unable to open the camera: $error')),
+        );
+      }
+      return;
+    }
+    if (photo == null) return;
+    final folder = await AppFileStorage.folder(
+      AppFileStorage.expenseAttachmentsFolder,
+    );
+    final extension = p.extension(photo.path).toLowerCase();
+    final stored = File(
+      p.join(
+        folder.path,
+        '${DateTime.now().microsecondsSinceEpoch}'
+        '${extension.isEmpty ? '.jpg' : extension}',
+      ),
+    );
+    await stored.writeAsBytes(await photo.readAsBytes(), flush: true);
+    if (mounted) setState(() => _attachmentPath = stored.path);
   }
 
   Future<void> _save() async {
@@ -332,6 +370,18 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                         tooltip: 'Remove receipt',
                         icon: const Icon(Icons.close),
                         onPressed: () => setState(() => _attachmentPath = null),
+                      ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    if (AppPlatform.isMobile)
+                      TextButton.icon(
+                        key: const Key('expenseTakePhoto'),
+                        onPressed: _takePhoto,
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: const Text('Take photo'),
                       ),
                     TextButton.icon(
                       onPressed: _pickAttachment,

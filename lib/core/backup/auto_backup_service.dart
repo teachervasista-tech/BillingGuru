@@ -45,7 +45,20 @@ class AutoBackupService {
   static const lastAtKey = 'auto_backup_last_at';
   static const lastPathKey = 'auto_backup_last_path';
   static const lastErrorKey = 'auto_backup_last_error';
-  static const filePrefix = 'billing-guru-auto-';
+  static const filePrefix = 'katha-pustakam-auto-';
+
+  /// Name used before the app was renamed; still pruned with the rest.
+  static const legacyFilePrefix = 'billing-guru-auto-';
+
+  /// The yyyy-MM-dd part of an automatic backup's file name, or null.
+  static String? _dateOf(String name) {
+    for (final prefix in [filePrefix, legacyFilePrefix]) {
+      if (name.startsWith(prefix) && name.endsWith('.zip')) {
+        return name.substring(prefix.length, name.length - 4);
+      }
+    }
+    return null;
+  }
 
   static Future<Directory> _localBackupFolder() =>
       AppFileStorage.folder('backups');
@@ -156,14 +169,12 @@ class AutoBackupService {
   Future<void> _prune(Directory folder) async {
     final backups = <File>[
       await for (final entity in folder.list())
-        if (entity is File &&
-            p.basename(entity.path).startsWith(filePrefix) &&
-            entity.path.endsWith('.zip'))
-          entity,
+        if (entity is File && _dateOf(p.basename(entity.path)) != null) entity,
     ];
     if (backups.length <= keep) return;
-    // Names embed the date, so name order is age order.
-    backups.sort((a, b) => p.basename(b.path).compareTo(p.basename(a.path)));
+    // Names embed the date, so date order is age order (old and new names).
+    String date(File f) => _dateOf(p.basename(f.path))!;
+    backups.sort((a, b) => date(b).compareTo(date(a)));
     for (final old in backups.skip(keep)) {
       try {
         await old.delete();

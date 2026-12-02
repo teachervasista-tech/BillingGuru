@@ -19,7 +19,11 @@ import '../../../customers/presentation/widgets/customer_dialogs.dart';
 import '../view_models/cart_view_model.dart';
 
 class CartSummary extends ConsumerWidget {
-  const CartSummary({super.key});
+  const CartSummary({super.key, this.inSheet = false});
+
+  /// Shown in the phone's cart sheet: the sheet closes when the cart goes to
+  /// payment or is printed, so the PoS screen is in view again.
+  final bool inSheet;
 
   String formatMoney(WidgetRef ref, int cents) {
     final currency = ref.watch(currencyProvider);
@@ -56,7 +60,10 @@ class CartSummary extends ConsumerWidget {
       businessDetails: details,
       logo: logo,
     );
-    if (printed) ref.read(cartProvider.notifier).clear();
+    if (printed) {
+      ref.read(cartProvider.notifier).clear();
+      if (inSheet && context.mounted) Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -111,7 +118,9 @@ class CartSummary extends ConsumerWidget {
                 onPressed: cart.isEmpty
                     ? null
                     : () {
-                        context.push('/checkout');
+                        final router = GoRouter.of(context);
+                        if (inSheet) Navigator.of(context).pop();
+                        router.push('/checkout');
                       },
                 icon: const Icon(Icons.payment),
                 label: const Text('Checkout'),
