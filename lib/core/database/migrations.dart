@@ -16,7 +16,13 @@ final Map<int, Migration> appMigrations = {
   6: _v6Users,
   7: _v7CategoriesAndInstaller,
   8: _v8UserProfile,
+  9: _v9Sync,
 };
+
+/// Tables the PC sends down to paired phones. Each carries a `sync_rev`
+/// stamped by triggers from the `sync_meta` counter, so a pull can ask for
+/// "everything changed since rev N" without any service having to know.
+const syncedDownTables = ['users', 'product_categories', 'products'];
 
 /// Palette shared by product and expense category pickers (ARGB).
 const categoryPalette = [
@@ -447,6 +453,108 @@ Future<void> _v8UserProfile(DatabaseExecutor db) async {
   for (final column in ['first_name', 'last_name', 'email', 'phone']) {
     await addColumnIfMissing(db, 'users', column, 'TEXT');
   }
+}
+
+// v8 -> v9: phone <-> PC sync. Change counters for the catalog and users,
+// tombstones for hard-deleted categories, paired devices (PC) and the
+// outbox of changes waiting to be sent (phone).
+Future<void> _v9Sync(DatabaseExecutor db) async {
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS sync_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+  ''');
+  await db.insert('sync_meta', {
+    'key': 'rev',
+    'value': '0',
+  }, conflictAlgorithm: ConflictAlgorithm.ignore);
+
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS sync_tombstones (
+      table_name TEXT NOT NULL,
+      row_id TEXT NOT NULL,
+      sync_rev INTEGER NOT NULL,
+      PRIMARY KEY (table_name, row_id)
+    )
+  ''');
+
+  const bump =
+      "UPDATE sync_meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'rev';";
+  const current =
+      "(SELECT CAST(value AS INTEGER) FROM sync_meta WHERE key = 'rev')";
+  for (final table in syncedDownTables) {
+    await addColumnIfMissing(
+      db,
+      table,
+      'sync_rev',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS ${table}_sync_ins AFTER INSERT ON $table
+      BEGIN
+        $bump
+        UPDATE $table SET sync_rev = $current WHERE id = NEW.id;
+        DELETE FROM sync_tombstones
+          WHERE table_name = '$table' AND row_id = NEW.id;
+      END
+    ''');
+    // Recursive triggers are off, so the inner UPDATE does not fire this
+    // trigger again.
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS ${table}_sync_upd AFTER UPDATE ON $table
+      BEGIN
+        $bump
+        UPDATE $table SET sync_rev = $current WHERE id = NEW.id;
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS ${table}_sync_del AFTER DELETE ON $table
+      BEGIN
+        $bump
+        INSERT OR REPLACE INTO sync_tombstones (table_name, row_id, sync_rev)
+          VALUES ('$table', OLD.id, $current);
+      END
+    ''');
+    // Existing rows count as changed once, so a first pull gets them all.
+    await db.execute('UPDATE $table SET sync_rev = 0');
+  }
+
+  await addColumnIfMissing(db, 'sales', 'device_id', 'TEXT');
+
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS paired_devices (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      invoice_prefix TEXT NOT NULL UNIQUE,
+      key_b64 TEXT NOT NULL,
+      paired_at TEXT NOT NULL,
+      last_seen_at TEXT,
+      revoked INTEGER NOT NULL DEFAULT 0
+    )
+  ''');
+
+  // PC: every phone change already applied, so a retried push is skipped.
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS sync_applied (
+      id TEXT PRIMARY KEY,
+      device_id TEXT NOT NULL,
+      applied_at TEXT NOT NULL
+    )
+  ''');
+
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS sync_outbox (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      error TEXT,
+      sent_at TEXT
+    )
+  ''');
 }
 
 /// Part of v7: the installer account that sets the system up.

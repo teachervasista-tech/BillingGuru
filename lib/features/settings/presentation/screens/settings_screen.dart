@@ -1,3 +1,4 @@
+import 'package:billing_guru/core/config/app_platform.dart';
 import 'package:billing_guru/core/settings/app_settings_provider.dart';
 import 'package:billing_guru/core/currency/currency_provider.dart';
 import 'package:billing_guru/core/currency/currency.dart';
@@ -21,6 +22,8 @@ import '../../../expenses/presentation/widgets/expense_categories_tab.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../../../auth/presentation/widgets/users_settings_tab.dart';
 import '../../../products/presentation/widgets/product_categories_tab.dart';
+import '../widgets/phone_pairing_tab.dart';
+import '../widgets/phone_sync_tab.dart';
 import '../widgets/business_settings_tab.dart';
 import '../widgets/data_settings_tab.dart';
 import '../widgets/modules_settings_tab.dart';
@@ -133,6 +136,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         DataSettingsTab(),
         Permission.backupData,
       ),
+      // Installer and admin: phones that bill into this PC.
+      if (AppPlatform.isDesktop)
+        const SettingsTab(
+          'Phone pairing',
+          Icons.qr_code_2,
+          PhonePairingTab(),
+          Permission.manageUsers,
+        )
+      else
+        const SettingsTab(
+          'Sync',
+          Icons.sync,
+          PhoneSyncTab(),
+          Permission.backupData,
+        ),
       // Installer and admin: accounts.
       const SettingsTab(
         'Users',

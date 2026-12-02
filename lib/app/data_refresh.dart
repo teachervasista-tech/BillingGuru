@@ -23,7 +23,14 @@ Future<void> refreshAllData(WidgetRef ref) async {
       .load(defaultColorThemeId: AppColorTheme.selected.id);
   await ref.read(defaultTaxRateProvider.notifier).loadSavedTaxRate();
   await ref.read(receiptTemplateProvider.notifier).loadSavedTemplate();
+  refreshDataProviders(ref);
+  // Accounts come from the restored database: sign in again.
+  await ref.read(authProvider.notifier).reset();
+}
 
+/// Reloads the screens' data (products, sales, stock, reports...) without
+/// signing out, e.g. after a paired phone's sale reached the PC.
+void refreshDataProviders(WidgetRef ref) {
   ref.invalidate(receiptPaperSizeProvider);
   ref.invalidate(paymentOptionsProvider);
   ref.invalidate(productViewModelProvider);
@@ -39,6 +46,5 @@ Future<void> refreshAllData(WidgetRef ref) async {
   ref.invalidate(customersProvider);
   ref.invalidate(customerStatsProvider);
   ref.invalidate(customerSalesProvider);
-  // Accounts come from the restored database: sign in again.
-  await ref.read(authProvider.notifier).reset();
+  ref.invalidate(needsRegistrationProvider);
 }

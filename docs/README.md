@@ -14,6 +14,7 @@ Welcome to BillingGuru documentation! This is a comprehensive Point of Sale (POS
 - **[Troubleshooting](./08-troubleshooting.md)** - Common issues and solutions
 - **[Development Guide](./09-development-guide.md)** - Guide for developers
 - **[Deployment](./10-deployment.md)** - Build and deployment instructions
+- **[Release 3.0.0](./19-release-3.0.0.md)** - Phones bill into the shop PC: QR pairing, same sign-in, live sync ([how it works](./phone-sync.md))
 - **[Release 2.0.0](./11-release-2.0.0.md)** - Expenses, profit & loss, customers, returns, in-app settings, backup (start here for 2.0.0)
 
 ## Overview

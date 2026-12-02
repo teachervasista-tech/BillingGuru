@@ -8,7 +8,7 @@ Google Play. This page covers the Android/Play side.
 | | Desktop (Windows/macOS/Linux) | Google Play (Android) |
 |---|---|---|
 | How it is paid for | Keygen license key, license screen | Paid app on Play, no license screen |
-| Internet | Keygen activation and renewal checks | Not used (no INTERNET permission) |
+| Network | Keygen activation and renewal checks; serves paired phones on the shop network (3.0.0) | Only to the shop PC on the local network, after pairing (3.0.0). Never to the internet |
 | Automatic backup | When the app starts and when the window closes, to any folder | When the app starts and when you leave it (at most every 30 min), in the app's own folder |
 | "Save backup as", CSV export | "Save as" dialog | Android share sheet (Drive, Files, e-mail…) |
 | Opening an expense attachment | Default program | Share sheet → a viewer app |
@@ -96,10 +96,16 @@ The Windows package is built exactly as before
 - **Content rating:** questionnaire category *Utility / Productivity*; answer
   "No" to all content questions.
 - **Data safety:**
-  - Does the app collect or share user data? **No.** All data (products,
-    sales, customers, expenses, images) stays on the device. Nothing is sent
-    to the developer or third parties, and the app has no internet
-    permission.
+  - Does the app collect or share user data? **No.** (Checked again for
+    3.0.0.) Data stays on the device, or, if the shop pairs the phone with
+    its own PC, goes to that PC over the shop's local network, encrypted
+    (AES-256-GCM). Play's definitions do not count a transfer to the user's
+    own device as "collection" or "sharing": nothing is sent to the
+    developer or any third party, and there is no server of ours.
+  - The app requests INTERNET (since 3.0.0) for that local connection only.
+    ML Kit's telemetry upload service is removed from the manifest, so the
+    barcode scanner sends nothing.
+  - If asked "Is data encrypted in transit?": **Yes**.
   - The camera is used only on the device to read barcodes. Images are not
     stored or sent.
   - Data is backed up by Android's own Google backup if the user has it

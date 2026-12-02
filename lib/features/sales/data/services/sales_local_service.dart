@@ -3,6 +3,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/database/row_reader.dart';
+import '../../../../core/sync/sync_change.dart';
+import '../../../../core/sync/sync_outbox.dart';
 import '../../../checkout/domain/sale_item.dart';
 import '../../domain/sales_period.dart';
 import '../models/sale_summary.dart';
@@ -237,11 +239,14 @@ class SalesLocalService {
       'created_at': now,
     });
 
+    final returnItemIds = <String>[];
     for (final line in lines) {
       final itemId = line.item.stringOf('id');
       final productId = line.item.stringOf('product_id');
+      final returnItemId = _uuid.v4();
+      returnItemIds.add(returnItemId);
       await txn.insert('sale_return_items', {
-        'id': _uuid.v4(),
+        'id': returnItemId,
         'return_id': returnId,
         'sale_item_id': itemId,
         'product_id': productId,
@@ -282,6 +287,45 @@ class SalesLocalService {
       where: 'id = ?',
       whereArgs: [saleId],
     );
+
+    if (SyncOutbox.enabled) {
+      await SyncOutbox.record(
+        txn,
+        kind: kind,
+        rows: [
+          await SyncOutbox.rowOf(txn, 'sale_returns', returnId),
+          for (final id in returnItemIds)
+            await SyncOutbox.rowOf(txn, 'sale_return_items', id),
+          for (final line in lines)
+            await SyncOutbox.rowOf(
+              txn,
+              'stock_movements',
+              '$returnId-${line.item.stringOf('id')}',
+            ),
+        ],
+        deltas: [
+          for (final line in lines) ...[
+            SyncDelta(
+              'sale_items',
+              line.item.stringOf('id'),
+              'returned_quantity',
+              line.qty,
+            ),
+            SyncDelta(
+              'products',
+              line.item.stringOf('product_id'),
+              'stock_quantity',
+              line.qty,
+            ),
+          ],
+          SyncDelta('sales', saleId, 'refunded_cents', refundTotal),
+          SyncDelta('sales', saleId, 'refunded_tax_cents', refundTax),
+        ],
+        sets: [
+          SyncSet('sales', saleId, {'status': status.dbValue}),
+        ],
+      );
+    }
   }
 
   SaleSummary _fromMap(Map<String, Object?> map) {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
 import 'app/auto_backup_on_exit.dart';
+import 'app/sync_host.dart';
 import 'app/theme.dart';
 import 'core/backup/backup_providers.dart';
 import 'core/config/app_features.dart';
@@ -50,7 +51,7 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: const AutoBackupOnExit(child: BillingGuru()),
+      child: const AutoBackupOnExit(child: SyncHost(child: BillingGuru())),
     ),
   );
 }

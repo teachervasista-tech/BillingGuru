@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../../../../core/sync/sync_change.dart';
+import '../../../../core/sync/sync_outbox.dart';
 import '../../../../core/database/app_database.dart';
 import '../product_category_service.dart';
 import '../models/product.dart';
@@ -163,6 +165,7 @@ class ProductLocalService {
         ...ProductMapper.toMap(product),
         'category': category,
       }, conflictAlgorithm: ConflictAlgorithm.abort);
+      await _recordProduct(txn, product.id);
     });
   }
 
@@ -190,12 +193,14 @@ class ProductLocalService {
         txn,
         product.category,
       );
-      return txn.update(
+      final count = await txn.update(
         'products',
         {...ProductMapper.toMap(product), 'category': category},
         where: 'id = ?',
         whereArgs: [product.id],
       );
+      if (count > 0) await _recordProduct(txn, product.id);
+      return count;
     });
 
     if (updatedRows == 0) {
@@ -207,12 +212,16 @@ class ProductLocalService {
     LicenseGuard.ensureCanEdit();
     final db = await database.database;
 
-    final updatedRows = await db.update(
-      'products',
-      {'is_active': 0},
-      where: 'id = ?',
-      whereArgs: [productId],
-    );
+    final updatedRows = await db.transaction((txn) async {
+      final count = await txn.update(
+        'products',
+        {'is_active': 0},
+        where: 'id = ?',
+        whereArgs: [productId],
+      );
+      if (count > 0) await _recordActive(txn, productId, false);
+      return count;
+    });
 
     if (updatedRows == 0) {
       throw Exception('Product $productId was not found.');
@@ -223,12 +232,16 @@ class ProductLocalService {
     LicenseGuard.ensureCanEdit();
     final db = await database.database;
 
-    final updatedRows = await db.update(
-      'products',
-      {'is_active': 1},
-      where: 'id = ? AND is_active = ?',
-      whereArgs: [productId, 0],
-    );
+    final updatedRows = await db.transaction((txn) async {
+      final count = await txn.update(
+        'products',
+        {'is_active': 1},
+        where: 'id = ? AND is_active = ?',
+        whereArgs: [productId, 0],
+      );
+      if (count > 0) await _recordActive(txn, productId, true);
+      return count;
+    });
 
     if (updatedRows == 0) {
       throw Exception('Inactive product $productId was not found.');
@@ -275,5 +288,33 @@ class ProductLocalService {
     }
 
     return ProductMapper.fromMap(result.first);
+  }
+
+  /// Paired phone: send the product to the PC (stock is not overwritten
+  /// there; it only moves with sales and stock adjustments).
+  Future<void> _recordProduct(DatabaseExecutor txn, String id) async {
+    if (!SyncOutbox.enabled) return;
+    await SyncOutbox.record(
+      txn,
+      kind: 'product',
+      rows: [
+        await SyncOutbox.rowOf(txn, 'products', id, mode: SyncRowMode.upsert),
+      ],
+    );
+  }
+
+  Future<void> _recordActive(
+    DatabaseExecutor txn,
+    String id,
+    bool active,
+  ) async {
+    if (!SyncOutbox.enabled) return;
+    await SyncOutbox.record(
+      txn,
+      kind: 'product',
+      sets: [
+        SyncSet('products', id, {'is_active': active ? 1 : 0}),
+      ],
+    );
   }
 }
