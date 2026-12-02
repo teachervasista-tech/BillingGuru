@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../settings/presentation/widgets/pair_with_pc.dart';
 import '../../data/user_service.dart';
 import '../auth_providers.dart';
 import 'login_screen.dart';
@@ -209,6 +210,20 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
                       )
                     : const Icon(Icons.how_to_reg),
                 label: const Text('Create account'),
+              ),
+              const SizedBox(height: 12),
+              const Divider(),
+              const SizedBox(height: 4),
+              Text(
+                'Already use Katha Pustakam on the shop PC?',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              TextButton.icon(
+                key: const Key('regPairWithPc'),
+                onPressed: _busy ? null : () => pairWithPc(context, ref),
+                icon: const Icon(Icons.qr_code_scanner),
+                label: const Text('Pair with your PC instead'),
               ),
             ],
           ),

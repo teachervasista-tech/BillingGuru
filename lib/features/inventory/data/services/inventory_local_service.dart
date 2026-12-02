@@ -149,7 +149,9 @@ class InventoryLocalService {
               await SyncOutbox.rowOf(transaction, 'expenses', expenseId),
             await SyncOutbox.rowOf(transaction, 'stock_movements', movementId),
           ],
-          deltas: [SyncDelta('products', productId, 'stock_quantity', quantity)],
+          deltas: [
+            SyncDelta('products', productId, 'stock_quantity', quantity),
+          ],
           sets: [
             if (unitCostCents != null)
               SyncSet('products', productId, {'cost_price_cents': newCost}),

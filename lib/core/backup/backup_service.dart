@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_info.dart';
+import '../sync/sync_meta.dart';
 import '../database/app_database.dart';
 import '../database/migrations.dart';
 import '../storage/app_file_storage.dart';
@@ -165,6 +166,9 @@ class BackupService {
       final restored = File(p.join(temp.path, 'restore.db'));
       await restored.writeAsBytes(dbBytes, flush: true);
       await database.replaceWith(restored);
+      // Paired phones see the data was replaced and send recent changes
+      // again (the PC skips what it already has).
+      await SyncMeta.newGeneration(await database.database);
     } finally {
       await temp.delete(recursive: true);
     }

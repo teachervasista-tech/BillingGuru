@@ -130,7 +130,12 @@ class CheckoutRepository {
       ],
       deltas: [
         for (final item in sale.items)
-          SyncDelta('products', item.productId, 'stock_quantity', -item.quantity),
+          SyncDelta(
+            'products',
+            item.productId,
+            'stock_quantity',
+            -item.quantity,
+          ),
       ],
     );
   }
