@@ -50,6 +50,10 @@ void main() {
         'app_settings',
       ]),
     );
+    expect(
+      (await _schema(db))['users'],
+      containsAll(['first_name', 'last_name', 'email', 'phone']),
+    );
     await appDb.close();
   });
 

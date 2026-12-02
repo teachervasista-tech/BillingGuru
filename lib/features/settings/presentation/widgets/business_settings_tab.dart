@@ -235,6 +235,8 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                 SizedBox(
                   width: 240,
                   child: DropdownButtonFormField<String>(
+                    // Large text: shorten the value, don't overflow.
+                    isExpanded: true,
                     initialValue: AppCurrency.fromCode(_draft.currencyCode)
                         .code,
                     decoration: const InputDecoration(
@@ -256,6 +258,7 @@ class _BusinessSettingsTabState extends ConsumerState<BusinessSettingsTab> {
                 SizedBox(
                   width: 240,
                   child: DropdownButtonFormField<int>(
+                    isExpanded: true,
                     initialValue: _draft.financialYearStartMonth,
                     decoration: const InputDecoration(
                       labelText: 'Financial year starts in',

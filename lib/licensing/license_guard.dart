@@ -8,7 +8,7 @@ class LicenseReadOnlyException implements Exception {
 
   @override
   String toString() =>
-      'Your license has ended, so Billing Guru is read-only. '
+      'Your license has ended, so Katha Pustakam is read-only. '
       'Renew the license to create or change records.';
 }
 

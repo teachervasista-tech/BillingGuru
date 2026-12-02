@@ -89,12 +89,16 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // CompanyName and ProductName name the data folder
+            // (%APPDATA%\Vasista Technologies\BillingApp, via path_provider).
+            // Changing either moves the app to an empty folder, so they keep
+            // the original values; the shown name is FileDescription.
             VALUE "CompanyName", "Vasista Technologies" "\0"
-            VALUE "FileDescription", "BillingApp" "\0"
+            VALUE "FileDescription", "Katha Pustakam" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "BillingApp" "\0"
+            VALUE "InternalName", "billing_guru" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "BillingApp.exe" "\0"
+            VALUE "OriginalFilename", "billing_guru.exe" "\0"
             VALUE "ProductName", "BillingApp" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

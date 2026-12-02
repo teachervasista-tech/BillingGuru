@@ -7,6 +7,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../features/checkout/domain/sale.dart';
+import '../config/app_platform.dart';
 import 'receipt_logo.dart';
 import 'receipt_paper_size.dart';
 import 'receipt_printer_service.dart';
@@ -92,9 +93,13 @@ class _ReceiptPrintDialogState extends State<_ReceiptPrintDialog> {
         _loading = false;
       });
     } catch (error) {
+      // Some platforms (e.g. Android) cannot list printers and throw a
+      // platform error; the user only needs to know none was found.
+      debugPrint('Printer detection failed: $error');
       if (!mounted) return;
       setState(() {
-        _error = 'Unable to detect printers: $error';
+        _printers = const [];
+        _selected = null;
         _loading = false;
       });
     }
@@ -207,7 +212,10 @@ class _ReceiptPrintDialogState extends State<_ReceiptPrintDialog> {
             if (_loading)
               const LinearProgressIndicator()
             else if (_printers.isEmpty)
-              const Text('No printers were found on this computer.')
+              PrinterWarning(
+                'No printer was found on this ${AppPlatform.deviceNoun}. '
+                'Connect a printer and open this dialog again.',
+              )
             else
               DropdownButtonFormField<Printer>(
                 key: ValueKey(_selected?.url),
@@ -254,6 +262,48 @@ class _ReceiptPrintDialogState extends State<_ReceiptPrintDialog> {
           label: const Text('Print'),
         ),
       ],
+    );
+  }
+}
+
+/// Amber warning panel, e.g. when no printer is found. Colours are fixed
+/// (not from the theme) so it always reads as a warning, with text contrast
+/// above WCAG AA.
+class PrinterWarning extends StatelessWidget {
+  const PrinterWarning(this.message, {super.key});
+
+  final String message;
+
+  static const background = Color(0xFFFFF4D6);
+  static const border = Color(0xFFF0B429);
+  static const foreground = Color(0xFF6B4400);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('printerWarning'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        border: Border.all(color: border),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: foreground),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: foreground,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

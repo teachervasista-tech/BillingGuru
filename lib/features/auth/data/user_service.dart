@@ -38,6 +38,71 @@ class UserService {
         : null;
   }
 
+  static String? validateRequired(String? value, String what) {
+    return (value ?? '').trim().isEmpty ? 'Enter $what.' : null;
+  }
+
+  static String? validateEmail(String? value) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return 'Enter your email.';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(text)) {
+      return 'Enter a valid email address.';
+    }
+    return null;
+  }
+
+  static String? validatePhone(String? value) {
+    final text = (value ?? '').trim();
+    if (text.isEmpty) return 'Enter your phone number.';
+    if (!RegExp(r'^[0-9+\-() ]+$').hasMatch(text) ||
+        RegExp(r'[0-9]').allMatches(text).length < 7) {
+      return 'Enter a valid phone number.';
+    }
+    return null;
+  }
+
+  /// True when an active admin account exists. On Android the app asks the
+  /// owner to register one on first run.
+  Future<bool> hasAdmin() async {
+    final db = await database.database;
+    final row = (await db.rawQuery(
+      "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND is_active = 1",
+    )).first;
+    return row.intOf('n') > 0;
+  }
+
+  /// Creates the shop's first admin from the first-run registration form.
+  Future<AppUser> registerAdmin({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String phone,
+    required String username,
+    required String password,
+  }) async {
+    final error =
+        validateRequired(firstName, 'your first name') ??
+        validateRequired(lastName, 'your last name') ??
+        validateEmail(email) ??
+        validatePhone(phone);
+    if (error != null) throw AuthException(error);
+    if (await hasAdmin()) {
+      throw const AuthException(
+        'An admin account already exists. Sign in instead.',
+      );
+    }
+    return createUser(
+      username: username,
+      displayName: '${firstName.trim()} ${lastName.trim()}',
+      password: password,
+      role: UserRole.admin,
+      firstName: firstName,
+      lastName: lastName,
+      email: email,
+      phone: phone,
+    );
+  }
+
   /// True until the installer has replaced the default password, i.e. the
   /// shop has not been set up yet.
   Future<bool> isFirstUse() async {
@@ -75,6 +140,10 @@ class UserService {
     required String displayName,
     required String password,
     required UserRole role,
+    String? firstName,
+    String? lastName,
+    String? email,
+    String? phone,
   }) async {
     if (!UserRole.assignable.contains(role)) {
       throw const AuthException('Only Admin and Seller accounts can be added.');
@@ -93,6 +162,10 @@ class UserService {
           : displayName.trim(),
       role: role,
       createdAt: DateTime.now(),
+      firstName: _clean(firstName),
+      lastName: _clean(lastName),
+      email: _clean(email),
+      phone: _clean(phone),
     );
     try {
       await db.insert('users', {
@@ -103,6 +176,10 @@ class UserService {
         'password_hash': hasher.hash(password),
         'is_active': 1,
         'created_at': user.createdAt.toIso8601String(),
+        'first_name': user.firstName,
+        'last_name': user.lastName,
+        'email': user.email,
+        'phone': user.phone,
       }, conflictAlgorithm: ConflictAlgorithm.abort);
     } on DatabaseException catch (error) {
       if (error.isUniqueConstraintError()) {
@@ -111,6 +188,11 @@ class UserService {
       rethrow;
     }
     return user;
+  }
+
+  static String? _clean(String? value) {
+    final text = value?.trim() ?? '';
+    return text.isEmpty ? null : text;
   }
 
   /// Returns the user when the credentials are valid and the account is

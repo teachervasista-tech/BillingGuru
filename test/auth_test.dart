@@ -10,6 +10,7 @@ import 'package:billing_guru/features/checkout/domain/payment.dart';
 import 'package:billing_guru/features/checkout/domain/sale.dart';
 import 'package:billing_guru/features/sales/data/services/sales_local_service.dart';
 import 'package:billing_guru/features/settings/presentation/widgets/receipt_logo_card.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -262,13 +263,11 @@ void main() {
       expect(testInstaller.can(Permission.configureSystem), isTrue);
       expect(testInstaller.can(Permission.manageUsers), isTrue);
       expect(testInstaller.can(Permission.manageCategories), isFalse);
-      expect(testAdmin.can(Permission.configureSystem), isFalse);
       expect(testInstaller.can(Permission.backupData), isTrue);
       expect(testAdmin.can(Permission.backupData), isTrue);
       expect(testSeller.can(Permission.backupData), isFalse);
       expect(testAdmin.can(Permission.manageTax), isTrue);
       expect(testInstaller.can(Permission.manageTax), isTrue);
-      expect(testAdmin.can(Permission.manageUsers), isTrue);
       expect(testAdmin.can(Permission.manageCategories), isTrue);
       expect(testSeller.can(Permission.openSettings), isTrue);
       expect(testSeller.role.permissions, [
@@ -282,128 +281,313 @@ void main() {
     });
   });
 
-  testWidgets('installer sets up; admin and seller see their own areas', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1600, 1200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    rootBundle.clear();
+  group('admin system setup by platform', () {
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
 
-    final database = createTestDatabase();
-    final container = await createTestContainer(database: database);
-    addTearDown(() async {
-      container.dispose();
-      await database.close();
+    test('desktop: only the installer configures the system', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      expect(testAdmin.can(Permission.configureSystem), isFalse);
+      expect(testInstaller.can(Permission.configureSystem), isTrue);
+      expect(testAdmin.can(Permission.manageUsers), isTrue);
     });
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const BillingGuru(),
-      ),
-    );
-    await tester.pumpAndSettle();
+    test('Android: the admin configures the system, no user management', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      expect(testAdmin.can(Permission.configureSystem), isTrue);
+      expect(testSeller.can(Permission.configureSystem), isFalse);
+      // One account per device: no Users tab for the admin.
+      expect(testAdmin.can(Permission.manageUsers), isFalse);
+      expect(testAdmin.can(Permission.manageProducts), isTrue);
+    });
+  });
 
-    Future<void> signIn(String username, String password) async {
-      await tester.enterText(find.byKey(const Key('loginUsername')), username);
-      await tester.enterText(find.byKey(const Key('loginPassword')), password);
+  group('first-run registration', () {
+    late AppDatabase database;
+    late UserService users;
+
+    setUp(() {
+      database = createTestDatabase();
+      users = UserService(database: database, hasher: testHasher);
+    });
+    tearDown(() => database.close());
+
+    Future<AppUser> register({String username = 'owner'}) =>
+        users.registerAdmin(
+          firstName: ' Asha ',
+          lastName: 'Rao',
+          email: 'asha@example.com',
+          phone: '+91 98765 43210',
+          username: username,
+          password: 'secret12',
+        );
+
+    test('creates an active admin with the profile details', () async {
+      expect(await users.hasAdmin(), isFalse, reason: 'installer only');
+      await register();
+      expect(await users.hasAdmin(), isTrue);
+
+      final signedIn = await users.authenticate('owner', 'secret12');
+      expect(signedIn.isAdmin, isTrue);
+      expect(signedIn.isActive, isTrue);
+      expect(signedIn.displayName, 'Asha Rao');
+      expect(signedIn.firstName, 'Asha');
+      expect(signedIn.lastName, 'Rao');
+      expect(signedIn.email, 'asha@example.com');
+      expect(signedIn.phone, '+91 98765 43210');
+    });
+
+    test('runs only once', () async {
+      await register();
+      expect(() => register(username: 'second'), throwsA(isA<AuthException>()));
+    });
+
+    test('rejects missing or invalid details', () async {
+      expect(
+        () => users.registerAdmin(
+          firstName: '',
+          lastName: 'Rao',
+          email: 'asha@example.com',
+          phone: '9876543210',
+          username: 'owner',
+          password: 'secret12',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      expect(await users.hasAdmin(), isFalse);
+    });
+
+    test('email and phone validators', () {
+      expect(UserService.validateEmail('a@b.co'), isNull);
+      expect(UserService.validateEmail(''), isNotNull);
+      expect(UserService.validateEmail('not-an-email'), isNotNull);
+      expect(UserService.validateEmail('a@b'), isNotNull);
+      expect(UserService.validatePhone('+1 (555) 123-4567'), isNull);
+      expect(UserService.validatePhone('12345'), isNotNull);
+      expect(UserService.validatePhone('call me'), isNotNull);
+    });
+  });
+
+  testWidgets(
+    'Android first run: register the admin, then sign in with it',
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+    (tester) async {
+      tester.view.physicalSize = const Size(411 * 3, 891 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      rootBundle.clear();
+
+      final database = createTestDatabase();
+      final container = await createTestContainer(database: database);
+      addTearDown(() async {
+        container.dispose();
+        await database.close();
+      });
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const BillingGuru(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create your admin account'), findsOneWidget);
+      expect(find.byKey(const Key('loginButton')), findsNothing);
+
+      Future<void> fill(String key, String text) async {
+        final field = find.byKey(Key(key));
+        await tester.ensureVisible(field);
+        await tester.enterText(field, text);
+      }
+
+      Future<void> submit() async {
+        final button = find.byKey(const Key('regSubmit'));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await fill('regFirstName', 'Asha');
+      await fill('regLastName', 'Rao');
+      await fill('regEmail', 'asha@example.com');
+      await fill('regPhone', '9876543210');
+      await fill('regUsername', 'owner');
+      await fill('regPassword', 'secret12');
+      await fill('regConfirmPassword', 'secret13');
+      await submit();
+      expect(find.text('Passwords do not match.'), findsOneWidget);
+      expect(await container.read(userServiceProvider).hasAdmin(), isFalse);
+
+      await fill('regConfirmPassword', 'secret12');
+      await submit();
+
+      // Login screen, with the new user ID filled in and no installer hint.
+      expect(
+        find.text('Admin account created. Please sign in.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('loginButton')), findsOneWidget);
+      expect(find.textContaining('First time?'), findsNothing);
+      final username = tester.widget<TextField>(
+        find.descendant(
+          of: find.byKey(const Key('loginUsername')),
+          matching: find.byType(TextField),
+        ),
+      );
+      expect(username.controller!.text, 'owner');
+
+      await tester.enterText(
+        find.byKey(const Key('loginPassword')),
+        'secret12',
+      );
       await tester.tap(find.byKey(const Key('loginButton')));
       await tester.pumpAndSettle();
-    }
+      final user = container.read(currentUserProvider);
+      expect(user?.username, 'owner');
+      expect(user?.isAdmin, isTrue);
 
-    Finder tab(String label) =>
-        find.descendant(of: find.byType(TabBar), matching: find.text(label));
+      // Signing out returns to the login screen, not registration.
+      container.read(authProvider.notifier).logout();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('loginButton')), findsOneWidget);
+      expect(find.text('Create your admin account'), findsNothing);
+    },
+  );
 
-    // First use: hint, then the installer must replace the default password.
-    expect(find.textContaining('First time?'), findsOneWidget);
-    await signIn(installerUsername, installerDefaultPassword);
-    expect(find.text('Set a new password'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('newPassword')), 'setup-pass');
-    await tester.enterText(
-      find.byKey(const Key('confirmPassword')),
-      'setup-pass',
-    );
-    await tester.tap(find.byKey(const Key('savePasswordButton')));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'desktop: installer sets up; admin and seller see their own areas',
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    (tester) async {
+      tester.view.physicalSize = const Size(1600, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      rootBundle.clear();
 
-    // Installer lands on Settings: system tabs and Users only.
-    for (final label in ['Business', 'Printer', 'Modules', 'Data', 'Users']) {
-      expect(tab(label), findsOneWidget, reason: label);
-    }
-    expect(tab('Product categories'), findsNothing);
-    expect(find.text('PoS'), findsNothing);
-    expect(find.byKey(const Key('userMenu')), findsOneWidget);
+      final database = createTestDatabase();
+      final container = await createTestContainer(database: database);
+      addTearDown(() async {
+        container.dispose();
+        await database.close();
+      });
 
-    final service = container.read(userServiceProvider);
-    await service.createUser(
-      username: 'owner',
-      displayName: 'Owner',
-      password: 'owner123',
-      role: UserRole.admin,
-    );
-    await service.createUser(
-      username: 'sam',
-      displayName: 'Sam',
-      password: 'seller1',
-      role: UserRole.seller,
-    );
-
-    // Admin: Users and categories in Settings, no system tabs.
-    container.read(authProvider.notifier).logout();
-    await tester.pumpAndSettle();
-    expect(find.textContaining('First time?'), findsNothing);
-    await signIn('owner', 'owner123');
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationRail),
-        matching: find.text('Settings'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tab('Users'), findsOneWidget);
-    expect(tab('Tax'), findsOneWidget);
-    expect(tab('Product categories'), findsOneWidget);
-    expect(tab('Business'), findsNothing);
-    // Admin: Printer tab with the receipt template only, no logo.
-    expect(tab('Printer'), findsOneWidget);
-    await tester.tap(tab('Printer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Bill receipt template'), findsOneWidget);
-    expect(find.byType(ReceiptLogoCard), findsNothing);
-    // Admin can back up, but not restore or move the backup folder.
-    expect(tab('Data'), findsOneWidget);
-    await tester.tap(tab('Data'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('backupNow')), findsOneWidget);
-    expect(find.text('Restore from backup'), findsNothing);
-    expect(find.text('Choose backup folder'), findsNothing);
-
-    // Seller: Settings with only the Printer tab's receipt template.
-    container.read(authProvider.notifier).logout();
-    await tester.pumpAndSettle();
-    await signIn('sam', 'seller1');
-    final rail = find.byType(NavigationRail);
-    await tester.tap(
-      find.descendant(of: rail, matching: find.text('Settings')),
-    );
-    await tester.pumpAndSettle();
-    expect(tab('Printer'), findsOneWidget);
-    for (final hiddenTab in ['Business', 'Tax', 'Data', 'Users', 'Modules']) {
-      expect(tab(hiddenTab), findsNothing, reason: hiddenTab);
-    }
-    expect(find.text('Bill receipt template'), findsOneWidget);
-    expect(find.byType(ReceiptLogoCard), findsNothing);
-    for (final hidden in ['Expenses', 'Reports']) {
-      expect(
-        find.descendant(of: rail, matching: find.text(hidden)),
-        findsNothing,
-        reason: hidden,
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const BillingGuru(),
+        ),
       );
-    }
-    expect(
-      find.descendant(of: rail, matching: find.text('Sales')),
-      findsOneWidget,
-    );
-  });
+      await tester.pumpAndSettle();
+
+      Future<void> signIn(String username, String password) async {
+        await tester.enterText(
+          find.byKey(const Key('loginUsername')),
+          username,
+        );
+        await tester.enterText(
+          find.byKey(const Key('loginPassword')),
+          password,
+        );
+        await tester.tap(find.byKey(const Key('loginButton')));
+        await tester.pumpAndSettle();
+      }
+
+      Finder tab(String label) =>
+          find.descendant(of: find.byType(TabBar), matching: find.text(label));
+
+      // First use: hint, then the installer must replace the default password.
+      expect(find.textContaining('First time?'), findsOneWidget);
+      await signIn(installerUsername, installerDefaultPassword);
+      expect(find.text('Set a new password'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('newPassword')),
+        'setup-pass',
+      );
+      await tester.enterText(
+        find.byKey(const Key('confirmPassword')),
+        'setup-pass',
+      );
+      await tester.tap(find.byKey(const Key('savePasswordButton')));
+      await tester.pumpAndSettle();
+
+      // Installer lands on Settings: system tabs and Users only.
+      for (final label in ['Business', 'Printer', 'Modules', 'Data', 'Users']) {
+        expect(tab(label), findsOneWidget, reason: label);
+      }
+      expect(tab('Product categories'), findsNothing);
+      expect(find.text('PoS'), findsNothing);
+      expect(find.byKey(const Key('userMenu')), findsOneWidget);
+
+      final service = container.read(userServiceProvider);
+      await service.createUser(
+        username: 'owner',
+        displayName: 'Owner',
+        password: 'owner123',
+        role: UserRole.admin,
+      );
+      await service.createUser(
+        username: 'sam',
+        displayName: 'Sam',
+        password: 'seller1',
+        role: UserRole.seller,
+      );
+
+      // Admin: Users and categories in Settings, no system tabs.
+      container.read(authProvider.notifier).logout();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('First time?'), findsNothing);
+      await signIn('owner', 'owner123');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Settings'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tab('Users'), findsOneWidget);
+      expect(tab('Tax'), findsOneWidget);
+      expect(tab('Product categories'), findsOneWidget);
+      expect(tab('Business'), findsNothing);
+      // Admin: Printer tab with the receipt template only, no logo.
+      expect(tab('Printer'), findsOneWidget);
+      await tester.tap(tab('Printer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bill receipt template'), findsOneWidget);
+      expect(find.byType(ReceiptLogoCard), findsNothing);
+      // Admin can back up, but not restore or move the backup folder.
+      expect(tab('Data'), findsOneWidget);
+      await tester.tap(tab('Data'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('backupNow')), findsOneWidget);
+      expect(find.text('Restore from backup'), findsNothing);
+      expect(find.text('Choose backup folder'), findsNothing);
+
+      // Seller: Settings with only the Printer tab's receipt template.
+      container.read(authProvider.notifier).logout();
+      await tester.pumpAndSettle();
+      await signIn('sam', 'seller1');
+      final rail = find.byType(NavigationRail);
+      await tester.tap(
+        find.descendant(of: rail, matching: find.text('Settings')),
+      );
+      await tester.pumpAndSettle();
+      expect(tab('Printer'), findsOneWidget);
+      for (final hiddenTab in ['Business', 'Tax', 'Data', 'Users', 'Modules']) {
+        expect(tab(hiddenTab), findsNothing, reason: hiddenTab);
+      }
+      expect(find.text('Bill receipt template'), findsOneWidget);
+      expect(find.byType(ReceiptLogoCard), findsNothing);
+      for (final hidden in ['Expenses', 'Reports']) {
+        expect(
+          find.descendant(of: rail, matching: find.text(hidden)),
+          findsNothing,
+          reason: hidden,
+        );
+      }
+      expect(
+        find.descendant(of: rail, matching: find.text('Sales')),
+        findsOneWidget,
+      );
+    },
+  );
 }

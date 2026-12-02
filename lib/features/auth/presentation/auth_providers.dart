@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_platform.dart';
 import '../../../core/database/database_provider.dart';
 import '../data/password_hasher.dart';
 import '../data/user_service.dart';
@@ -24,8 +25,9 @@ class AuthState {
   final AppUser? user;
 }
 
-/// Who is signed in. Accounts always exist: the installer account is created
-/// with the database (see migrations), so there is no first-run setup.
+/// Who is signed in. The installer account is created with the database
+/// (see migrations); on Android the owner also registers the first admin
+/// (see [needsRegistrationProvider]).
 final authProvider = NotifierProvider<AuthNotifier, AuthState>(
   AuthNotifier.new,
 );
@@ -63,6 +65,26 @@ final isFirstUseProvider = FutureProvider<bool>((ref) {
   ref.watch(authProvider);
   return ref.watch(userServiceProvider).isFirstUse();
 });
+
+/// On phones and tablets (Play Store build), true until the shop's first
+/// admin has registered; the app then shows the registration form instead
+/// of the login screen.
+final needsRegistrationProvider = FutureProvider<bool>((ref) async {
+  ref.watch(authProvider);
+  if (!AppPlatform.isMobile) return false;
+  return !(await ref.watch(userServiceProvider).hasAdmin());
+});
+
+/// Username to pre-fill on the login screen (set after registration).
+final pendingLoginUsernameProvider =
+    NotifierProvider<PendingLoginUsername, String?>(PendingLoginUsername.new);
+
+class PendingLoginUsername extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? username) => state = username;
+}
 
 final currentUserProvider = Provider<AppUser?>((ref) {
   return ref.watch(authProvider).user;

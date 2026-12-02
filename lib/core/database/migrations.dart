@@ -15,6 +15,7 @@ final Map<int, Migration> appMigrations = {
   5: _v5CustomersAndReturns,
   6: _v6Users,
   7: _v7CategoriesAndInstaller,
+  8: _v8UserProfile,
 };
 
 /// Palette shared by product and expense category pickers (ARGB).
@@ -437,6 +438,14 @@ Future<void> _v7CategoriesAndInstaller(DatabaseExecutor db) async {
       'sort_order': order,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
     if (inserted > 0) order++;
+  }
+}
+
+// v7 -> v8: profile details captured when the first admin registers
+// (Android first run).
+Future<void> _v8UserProfile(DatabaseExecutor db) async {
+  for (final column in ['first_name', 'last_name', 'email', 'phone']) {
+    await addColumnIfMissing(db, 'users', column, 'TEXT');
   }
 }
 

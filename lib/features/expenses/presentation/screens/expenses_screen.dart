@@ -113,6 +113,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        key: const Key('addExpenseButton'),
         onPressed: () => showExpenseFormDialog(context),
         icon: const Icon(Icons.add),
         label: const Text('Add expense'),
@@ -358,6 +359,8 @@ class _ExpenseList extends ConsumerWidget {
     }
 
     return ListView.builder(
+      // Bottom: room for the "Add expense" button.
+      padding: const EdgeInsets.only(bottom: 88),
       itemCount: state.expenses.length,
       itemBuilder: (context, index) {
         final expense = state.expenses[index];

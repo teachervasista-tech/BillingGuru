@@ -144,7 +144,7 @@ class LicenseService {
       if (!clockOk) return _clockState(hasKey);
       return LicenseState(
         status: LicenseStatus.notActivated,
-        message: 'Billing Guru is not activated on this computer yet.',
+        message: 'Katha Pustakam is not activated on this computer yet.',
         hasStoredKey: hasKey,
       );
     }
@@ -184,7 +184,7 @@ class LicenseService {
   LicenseState _clockState(bool hasKey, {String? name}) => LicenseState(
     status: LicenseStatus.clockTampered,
     message:
-        "This computer's date is earlier than the last time Billing Guru "
+        "This computer's date is earlier than the last time Katha Pustakam "
         'was used. Set the correct date and time, then restart.',
     errorCode: 'CLOCK_BACK',
     licenseName: name,
@@ -226,9 +226,9 @@ class LicenseService {
         (file.licenseExpiry == null ||
             file.fileExpiry!.isBefore(file.licenseExpiry!));
     final renewHow = fileBound
-        ? 'Connect to the internet so Billing Guru can refresh its license, '
+        ? 'Connect to the internet so Katha Pustakam can refresh its license, '
               'or import a new machine file.'
-        : 'Renew the license to keep using Billing Guru.';
+        : 'Renew the license to keep using Katha Pustakam.';
 
     final date = DateFormat('d MMM y').format(end.toLocal());
     final graceEnd = end.add(Duration(days: graceDays));
@@ -255,13 +255,13 @@ class LicenseService {
       final days = _daysBetween(now, graceEnd);
       return make(
         LicenseStatus.grace,
-        'Your license ended on $date. Billing Guru becomes read-only in '
+        'Your license ended on $date. Katha Pustakam becomes read-only in '
         '$days ${days == 1 ? 'day' : 'days'}. $renewHow',
       );
     }
     return make(
       LicenseStatus.expired,
-      'Your license ended on $date. Billing Guru is read-only. $renewHow',
+      'Your license ended on $date. Katha Pustakam is read-only. $renewHow',
     );
   }
 

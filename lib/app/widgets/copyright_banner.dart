@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class CopyrightBanner extends StatelessWidget {
   const CopyrightBanner({
     super.key,
-    this.companyName = 'BillingGuru',
+    this.companyName = 'Katha Pustakam',
     this.year = 2026,
   });
 

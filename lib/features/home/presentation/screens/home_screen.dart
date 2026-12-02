@@ -31,12 +31,12 @@ class _HomeScreenState extends State<HomeScreen> {
           .toList();
 
       return _HomePlaceholderText(
-        title: lines.firstOrNull ?? 'Welcome to Billing Guru',
+        title: lines.firstOrNull ?? 'Welcome to Katha Pustakam',
         subtitle: lines.length > 1 ? lines.sublist(1).join(' ') : '',
       );
     } catch (_) {
       return const _HomePlaceholderText(
-        title: 'Welcome to Billing Guru',
+        title: 'Welcome to Katha Pustakam',
         subtitle: 'Your home dashboard is being prepared. Use the navigation menu to manage your business.',
       );
     }
@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 final text =
                     snapshot.data ??
                     const _HomePlaceholderText(
-                      title: 'Welcome to Billing Guru',
+                      title: 'Welcome to Katha Pustakam',
                       subtitle: 'Loading home information...',
                     );
 
