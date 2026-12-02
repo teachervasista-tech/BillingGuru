@@ -3,6 +3,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/database/row_reader.dart';
+import '../../../core/sync/sync_change.dart';
+import '../../../core/sync/sync_outbox.dart';
 import '../domain/customer.dart';
 import '../../../licensing/license_guard.dart';
 
@@ -31,11 +33,27 @@ class CustomerLocalService {
   Future<void> saveCustomer(Customer customer) async {
     LicenseGuard.ensureCanEdit();
     final db = await database.database;
-    await db.insert(
-      'customers',
-      customer.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.transaction((txn) async {
+      await txn.insert(
+        'customers',
+        customer.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      if (SyncOutbox.enabled) {
+        await SyncOutbox.record(
+          txn,
+          kind: 'customer',
+          rows: [
+            await SyncOutbox.rowOf(
+              txn,
+              'customers',
+              customer.id,
+              mode: SyncRowMode.upsert,
+            ),
+          ],
+        );
+      }
+    });
   }
 
   /// Deletes the customer; their past sales are kept as walk-in sales.

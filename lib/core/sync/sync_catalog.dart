@@ -1,0 +1,178 @@
+import 'package:sqflite/sqflite.dart';
+
+import '../database/migrations.dart';
+import 'sync_change.dart';
+import 'sync_meta.dart';
+
+/// What the PC sends down: users, product categories and products changed
+/// since a phone's last pull.
+class CatalogPull {
+  const CatalogPull({
+    required this.rev,
+    required this.generation,
+    required this.tables,
+    required this.tombstones,
+  });
+
+  /// Pass back as `since` next time.
+  final int rev;
+  final String generation;
+  final Map<String, List<Map<String, Object?>>> tables;
+  final List<({String table, String id})> tombstones;
+
+  bool get isEmpty =>
+      tombstones.isEmpty && tables.values.every((rows) => rows.isEmpty);
+
+  Map<String, Object?> toJson() => {
+    'rev': rev,
+    'generation': generation,
+    'tables': tables,
+    'tombstones': [
+      for (final t in tombstones) {'t': t.table, 'id': t.id},
+    ],
+  };
+
+  factory CatalogPull.fromJson(Map<String, Object?> json) => CatalogPull(
+    rev: json['rev'] as int,
+    generation: json['generation'] as String,
+    tables: {
+      for (final entry in (json['tables'] as Map).entries)
+        entry.key as String: [
+          for (final row in entry.value as List)
+            Map<String, Object?>.from(row as Map),
+        ],
+    },
+    tombstones: [
+      for (final t in json['tombstones'] as List? ?? const [])
+        (table: (t as Map)['t'] as String, id: t['id'] as String),
+    ],
+  );
+}
+
+abstract final class SyncCatalog {
+  /// PC side.
+  static Future<CatalogPull> changesSince(
+    DatabaseExecutor db,
+    int since,
+  ) async {
+    final rev = await SyncMeta.currentRev(db);
+    final tables = <String, List<Map<String, Object?>>>{};
+    for (final table in syncedDownTables) {
+      final rows = await db.query(
+        table,
+        where: 'sync_rev > ? AND sync_rev <= ?',
+        whereArgs: [since, rev],
+        orderBy: 'sync_rev',
+      );
+      tables[table] = [
+        for (final row in rows)
+          Map<String, Object?>.from(row)
+            ..remove('sync_rev')
+            // Image files stay on the PC.
+            ..updateAll((key, value) => key == 'image_path' ? null : value),
+      ];
+    }
+    final dead = await db.query(
+      'sync_tombstones',
+      where: 'sync_rev > ? AND sync_rev <= ?',
+      whereArgs: [since, rev],
+    );
+    return CatalogPull(
+      rev: rev,
+      generation: await SyncMeta.generation(db),
+      tables: tables,
+      tombstones: [
+        for (final row in dead)
+          (table: row['table_name'] as String, id: row['row_id'] as String),
+      ],
+    );
+  }
+
+  /// Phone side: the PC is the source of truth for these tables. Local rows
+  /// that clash on a unique name (another id with the same username,
+  /// category name, short code or barcode) give way to the PC's.
+  static Future<void> apply(DatabaseExecutor txn, CatalogPull pull) async {
+    for (final dead in pull.tombstones) {
+      if (dead.table == 'product_categories') {
+        await txn.delete(dead.table, where: 'id = ?', whereArgs: [dead.id]);
+      }
+    }
+    for (final table in syncedDownTables) {
+      final known = {
+        for (final c in await txn.rawQuery('PRAGMA table_info($table)'))
+          c['name'] as String,
+      };
+      for (final incoming in pull.tables[table] ?? const []) {
+        final values = <String, Object?>{
+          for (final e in incoming.entries)
+            if (known.contains(e.key) &&
+                !SyncWhitelist.ignoredColumns.contains(e.key))
+              e.key: e.value,
+        };
+        final id = values['id'] as String;
+        await _makeWay(txn, table, id, values);
+        final updated = await txn.update(
+          table,
+          Map.of(values)..remove('id'),
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+        if (updated == 0) await txn.insert(table, values);
+      }
+    }
+  }
+
+  static Future<void> _makeWay(
+    DatabaseExecutor txn,
+    String table,
+    String id,
+    Map<String, Object?> values,
+  ) async {
+    switch (table) {
+      case 'users':
+        // sales.user_id has no foreign key; old sales just lose the name.
+        await txn.delete(
+          'users',
+          where: 'username = ? COLLATE NOCASE AND id != ?',
+          whereArgs: [values['username'], id],
+        );
+      case 'product_categories':
+        // Products refer to categories by name, so nothing else changes.
+        await txn.delete(
+          'product_categories',
+          where: 'name = ? COLLATE NOCASE AND id != ?',
+          whereArgs: [values['name'], id],
+        );
+      case 'products':
+        // Products have sales history, so they are renamed, never deleted.
+        final code = values['short_code'];
+        final clashes = await txn.query(
+          'products',
+          columns: ['id', 'short_code'],
+          where: 'short_code = ? AND id != ?',
+          whereArgs: [code, id],
+        );
+        for (final row in clashes) {
+          final other = row['id'] as String;
+          await txn.update(
+            'products',
+            {
+              'short_code':
+                  '$code~${other.length > 4 ? other.substring(other.length - 4) : other}',
+            },
+            where: 'id = ?',
+            whereArgs: [other],
+          );
+        }
+        final barcode = values['barcode'];
+        if (barcode is String && barcode.isNotEmpty) {
+          await txn.update(
+            'products',
+            {'barcode': null},
+            where: 'barcode = ? AND id != ?',
+            whereArgs: [barcode, id],
+          );
+        }
+    }
+  }
+}

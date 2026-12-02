@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../../../../core/sync/sync_change.dart';
+import '../../../../core/sync/sync_outbox.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/database/migrations.dart';
 import '../../../checkout/domain/payment.dart';
@@ -123,8 +125,9 @@ class InventoryLocalService {
         expenseId = expense.id;
       }
 
+      final movementId = _movementId(productId, 'in');
       await transaction.insert('stock_movements', {
-        'id': _movementId(productId, 'in'),
+        'id': movementId,
         'product_id': productId,
         'movement_type': 'purchase',
         'quantity': quantity,
@@ -136,6 +139,23 @@ class InventoryLocalService {
             : supplier!.trim(),
         'expense_id': expenseId,
       }, conflictAlgorithm: ConflictAlgorithm.abort);
+
+      if (SyncOutbox.enabled) {
+        await SyncOutbox.record(
+          transaction,
+          kind: 'stock',
+          rows: [
+            if (expenseId != null)
+              await SyncOutbox.rowOf(transaction, 'expenses', expenseId),
+            await SyncOutbox.rowOf(transaction, 'stock_movements', movementId),
+          ],
+          deltas: [SyncDelta('products', productId, 'stock_quantity', quantity)],
+          sets: [
+            if (unitCostCents != null)
+              SyncSet('products', productId, {'cost_price_cents': newCost}),
+          ],
+        );
+      }
     });
   }
 
@@ -176,14 +196,28 @@ class InventoryLocalService {
         whereArgs: [productId],
       );
 
+      final movementId = _movementId(productId, 'out');
       await transaction.insert('stock_movements', {
-        'id': _movementId(productId, 'out'),
+        'id': movementId,
         'product_id': productId,
         'movement_type': 'adjustment',
         'quantity': -quantity,
         'reference_id': null,
         'created_at': DateTime.now().toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
+
+      if (SyncOutbox.enabled) {
+        await SyncOutbox.record(
+          transaction,
+          kind: 'stock',
+          rows: [
+            await SyncOutbox.rowOf(transaction, 'stock_movements', movementId),
+          ],
+          deltas: [
+            SyncDelta('products', productId, 'stock_quantity', -quantity),
+          ],
+        );
+      }
     });
   }
 
