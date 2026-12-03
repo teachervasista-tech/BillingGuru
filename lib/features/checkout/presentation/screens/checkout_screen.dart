@@ -16,6 +16,7 @@ import '../../domain/payment_option.dart';
 import '../../domain/sale.dart';
 import '../providers/payment_options_provider.dart';
 import '../view_models/checkout_view_model.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -106,7 +107,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         .format(DateTime.now());
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Checkout')),
+      appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
+        title: const Text('Checkout'),
+      ),
       body: SingleChildScrollView(
         child: Center(
           child: ConstrainedBox(

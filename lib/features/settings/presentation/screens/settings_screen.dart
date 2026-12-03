@@ -28,6 +28,7 @@ import '../widgets/business_settings_tab.dart';
 import '../widgets/data_settings_tab.dart';
 import '../widgets/receipt_logo_card.dart';
 import '../../../../app/widgets/responsive.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 /// A Settings tab: label, icon, content and who may see it.
 class SettingsTab {
@@ -173,7 +174,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     ];
     if (tabs.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Settings')),
+        appBar: AppBar(
+          leading: ShellMenuButton.maybe(context),
+          title: const Text('Settings'),
+        ),
         body: const Center(child: Text('No settings are available to you.')),
       );
     }
@@ -181,7 +185,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     final controller = _controllerFor(tabs);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
+        title: const Text('Settings'),
+      ),
       body: Column(
         children: [
           Container(

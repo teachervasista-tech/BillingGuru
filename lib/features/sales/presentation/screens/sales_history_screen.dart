@@ -17,6 +17,7 @@ import '../../data/models/sale_summary.dart';
 import '../../domain/sales_period.dart';
 import '../view_models/sales_view_model.dart';
 import '../../../../app/widgets/search_box.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 class SalesHistoryScreen extends ConsumerStatefulWidget {
   const SalesHistoryScreen({super.key});
@@ -52,6 +53,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
         title: const Text('Sales History'),
         actions: [
           IconButton(

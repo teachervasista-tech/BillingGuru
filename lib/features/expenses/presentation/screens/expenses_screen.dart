@@ -15,6 +15,7 @@ import '../widgets/category_spend_card.dart';
 import '../widgets/expense_form_dialog.dart';
 import '../widgets/recurring_expenses_dialog.dart';
 import '../../../../app/widgets/search_box.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
   const ExpensesScreen({super.key});
@@ -88,6 +89,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
         title: const Text('Expenses'),
         actions: [
           IconButton(

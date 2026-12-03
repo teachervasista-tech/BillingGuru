@@ -10,6 +10,7 @@ import '../../domain/customer.dart';
 import '../customer_providers.dart';
 import '../widgets/customer_dialogs.dart';
 import '../../../../app/widgets/search_box.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 class CustomersScreen extends ConsumerStatefulWidget {
   const CustomersScreen({super.key});
@@ -31,7 +32,10 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Customers')),
+      appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
+        title: const Text('Customers'),
+      ),
       body: _MasterDetail(
         list: Padding(
           padding: const EdgeInsets.all(16),

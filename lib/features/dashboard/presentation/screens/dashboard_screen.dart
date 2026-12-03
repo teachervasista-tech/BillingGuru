@@ -2,13 +2,18 @@ import 'package:billing_guru/features/reports/presentation/widgets/reports_dashb
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/navigation/app_navigation_shell.dart';
+
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
+      appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
+        title: const Text('Dashboard'),
+      ),
       body: const ReportsDashboardSection(
         showTitle: false,
         showFilter: true,

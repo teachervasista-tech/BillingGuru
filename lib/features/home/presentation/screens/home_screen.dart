@@ -5,6 +5,7 @@ import '../../../../app/widgets/copyright_banner.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/settings/company_logo.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 /// Home: the company's logo, name and description (Settings → Business →
 /// Home screen). The copyright line is shown here only.
@@ -32,7 +33,10 @@ class HomeScreen extends ConsumerWidget {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Home')),
+      appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
+        title: const Text('Home'),
+      ),
       bottomNavigationBar: const CopyrightBanner(),
       // Scrolls on short screens and with large text.
       body: Center(

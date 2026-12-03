@@ -152,4 +152,103 @@ void main() {
       findsNothing,
     );
   });
+
+  for (final (name, size) in [
+    ('upright', const Size(400, 800)),
+    ('sideways', const Size(800, 400)),
+  ]) {
+    testWidgets('phone held $name navigates with the ☰ drawer', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final container = await createTestContainer(user: testAdmin);
+      addTearDown(container.dispose);
+
+      Widget screen(String title) => Builder(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            leading: ShellMenuButton.maybe(context),
+            title: Text(title),
+          ),
+        ),
+      );
+      final router = GoRouter(
+        initialLocation: '/settings',
+        routes: [
+          ShellRoute(
+            builder: (_, _, child) => AppNavigationShell(child: child),
+            routes: [
+              GoRoute(
+                path: '/settings',
+                builder: (_, _) => screen('Settings screen'),
+              ),
+              GoRoute(
+                path: '/dashboard',
+                builder: (_, _) => screen('Dashboard screen'),
+              ),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationRail), findsNothing);
+      await tester.tap(find.byKey(const Key('openNavigationDrawer')));
+      await tester.pumpAndSettle();
+
+      final drawer = find.byKey(const Key('navigationDrawer'));
+      expect(drawer, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: drawer, matching: find.text('Dashboard')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dashboard screen'), findsOneWidget);
+      expect(drawer, findsNothing);
+    });
+  }
+
+  testWidgets('wide window keeps the rail and has no ☰ button', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = await createTestContainer(user: testAdmin);
+    addTearDown(container.dispose);
+
+    final router = GoRouter(
+      initialLocation: '/settings',
+      routes: [
+        ShellRoute(
+          builder: (_, _, child) => AppNavigationShell(child: child),
+          routes: [
+            GoRoute(
+              path: '/settings',
+              builder: (context, _) => Scaffold(
+                appBar: AppBar(
+                  leading: ShellMenuButton.maybe(context),
+                  title: const Text('Settings screen'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byKey(const Key('openNavigationDrawer')), findsNothing);
+  });
 }

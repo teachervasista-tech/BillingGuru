@@ -6,6 +6,7 @@ import '../../../products/presentation/widgets/product_category_pane.dart';
 import '../view_models/inventory_view_model.dart';
 import '../widgets/inventory_list_item.dart';
 import '../../../../app/widgets/search_box.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
   const InventoryScreen({super.key});
@@ -89,6 +90,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
         title: const Text('Inventory'),
         actions: [
           IconButton(

@@ -9,6 +9,7 @@ import '../widgets/product_category_pane.dart';
 import '../widgets/product_form_dialog.dart';
 import '../widgets/product_list_item.dart';
 import '../../../../app/widgets/search_box.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 class ProductsScreen extends ConsumerStatefulWidget {
   const ProductsScreen({super.key});
@@ -49,6 +50,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
         title: const Text('Products'),
         actions: [
           IconButton(

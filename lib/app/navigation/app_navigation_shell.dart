@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/app_platform.dart';
 import '../../core/settings/app_settings_provider.dart';
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/auth/presentation/widgets/user_dialogs.dart';
@@ -34,14 +35,12 @@ class AppNavigationShell extends ConsumerWidget {
     Widget withTooltip(AppModule item, Widget icon) =>
         iconsOnly ? Tooltip(message: item.label, child: icon) : icon;
 
-    // Phones (and very narrow desktop windows): bottom bar instead of rail.
-    if (MediaQuery.sizeOf(context).width < compactWidth && items.length >= 2) {
-      return _CompactShell(
-        items: items,
-        index: index,
-        iconsOnly: iconsOnly,
-        child: child,
-      );
+    // Phones, upright or sideways (and very narrow desktop windows): a ☰
+    // drawer instead of the rail.
+    final size = MediaQuery.sizeOf(context);
+    final phone = AppPlatform.isMobile && size.shortestSide < compactWidth;
+    if ((size.width < compactWidth || phone) && items.length >= 2) {
+      return _CompactShell(items: items, index: index, child: child);
     }
 
     // NavigationRail needs two or more destinations; a lone module (e.g.
@@ -132,95 +131,104 @@ class AppNavigationShell extends ConsumerWidget {
   }
 }
 
-/// Phone layout: the first four modules in a bottom [NavigationBar]; the rest
-/// and the signed-in user's menu are under "More".
-class _CompactShell extends StatelessWidget {
+/// Phone layout, upright or sideways: every module in a side drawer, opened
+/// with the ☰ button at the left of each screen's app bar
+/// ([ShellMenuButton]). The signed-in user's menu is at the drawer's foot.
+class _CompactShell extends StatefulWidget {
   const _CompactShell({
     required this.items,
     required this.index,
-    required this.iconsOnly,
     required this.child,
   });
 
   final List<AppModule> items;
   final int index;
-  final bool iconsOnly;
   final Widget child;
 
-  static const _maxPrimary = 4;
+  @override
+  State<_CompactShell> createState() => _CompactShellState();
+}
+
+class _CompactShellState extends State<_CompactShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   Widget build(BuildContext context) {
-    final overflow = items.length > _maxPrimary + 1;
-    final primary = overflow ? items.take(_maxPrimary).toList() : items;
-    final more = overflow ? items.skip(_maxPrimary).toList() : <AppModule>[];
-    final selected = index < 0
-        ? 0
-        : index < primary.length
-        ? index
-        : primary.length; // a module under "More"
+    final theme = Theme.of(context);
+    final items = widget.items;
 
-    return Scaffold(
-      body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selected,
-        // Sideways: icons only; NavigationDestination shows the label as a
-        // tooltip.
-        labelBehavior: iconsOnly
-            ? NavigationDestinationLabelBehavior.alwaysHide
-            : NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: (i) {
-          if (i < primary.length) {
-            context.go(primary[i].route);
-          } else {
-            _showMore(context, more);
-          }
-        },
-        destinations: [
-          for (final item in primary)
-            NavigationDestination(
-              icon: item.icon,
-              selectedIcon: item.selectedIcon,
-              label: item.label,
-            ),
-          if (overflow)
-            const NavigationDestination(
-              icon: Icon(Icons.more_horiz),
-              label: 'More',
-            ),
-        ],
-      ),
-    );
-  }
-
-  void _showMore(BuildContext context, List<AppModule> more) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final item in more)
-              ListTile(
-                leading: item.icon,
-                title: Text(item.label),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  context.go(item.route);
-                },
-              ),
-            const Divider(),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    return _ShellDrawerScope(
+      open: () => _scaffoldKey.currentState?.openDrawer(),
+      child: Scaffold(
+        key: _scaffoldKey,
+        body: widget.child,
+        drawer: NavigationDrawer(
+          key: const Key('navigationDrawer'),
+          selectedIndex: widget.index >= 0 ? widget.index : null,
+          onDestinationSelected: (i) {
+            _scaffoldKey.currentState?.closeDrawer();
+            context.go(items[i].route);
+          },
+          footer: const SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Align(
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: UserMenuButton(),
               ),
             ),
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(28, 20, 16, 12),
+              child: Text(
+                'Katha Pustakam',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            for (final item in items)
+              NavigationDrawerDestination(
+                icon: item.icon,
+                selectedIcon: item.selectedIcon,
+                label: Text(item.label),
+              ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Lets a screen's app bar open the phone navigation drawer, which belongs
+/// to the shell's Scaffold rather than the screen's own.
+class _ShellDrawerScope extends InheritedWidget {
+  const _ShellDrawerScope({required this.open, required super.child});
+
+  final VoidCallback open;
+
+  @override
+  bool updateShouldNotify(_ShellDrawerScope oldWidget) => false;
+}
+
+/// The ☰ button for a top-level screen's `AppBar.leading`. Returns null
+/// (the app bar's default) when there is no navigation drawer, i.e. on
+/// wide screens, where the side rail is always visible.
+abstract final class ShellMenuButton {
+  static Widget? maybe(BuildContext context) {
+    // A dependency (not a lookup) so the screen rebuilds when a resized
+    // desktop window swaps the rail for the drawer or back.
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<_ShellDrawerScope>();
+    if (scope == null) return null;
+    return IconButton(
+      key: const Key('openNavigationDrawer'),
+      tooltip: 'Menu',
+      icon: const Icon(Icons.menu),
+      onPressed: scope.open,
     );
   }
 }

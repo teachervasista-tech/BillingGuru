@@ -15,6 +15,7 @@ import '../../domain/cart_item.dart';
 import '../view_models/cart_view_model.dart';
 import '../widgets/cart_item_tile.dart';
 import '../widgets/cart_summary.dart';
+import '../../../../app/navigation/app_navigation_shell.dart';
 
 class PosScreen extends ConsumerStatefulWidget {
   const PosScreen({super.key});
@@ -214,6 +215,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: ShellMenuButton.maybe(context),
         title: const Text('Point of Sale'),
         actions: [
           IconButton(
