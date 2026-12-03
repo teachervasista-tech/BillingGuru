@@ -7,8 +7,12 @@ import 'package:billing_guru/core/printing/receipt_printer_dialog.dart';
 import 'package:billing_guru/core/printing/receipt_template_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../app/widgets/period_dropdown.dart';
+import '../../../../app/widgets/summary_tile.dart';
+import '../../../../core/export/csv_export.dart';
+import '../../../checkout/domain/payment.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../../../checkout/domain/sale_item.dart';
@@ -57,6 +61,14 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
         title: const Text('Sales History'),
         actions: [
           IconButton(
+            key: const Key('exportSalesCsv'),
+            tooltip: 'Download CSV',
+            icon: const Icon(Icons.download_outlined),
+            onPressed: salesAsync.value == null
+                ? null
+                : () => _export(salesAsync.value!),
+          ),
+          IconButton(
             tooltip: 'Refresh sales',
             icon: const Icon(Icons.refresh),
             onPressed: () {
@@ -76,7 +88,11 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _buildSearchAndPeriodRow(salesAsync.value?.period),
-                    const SizedBox(height: 16),
+                    if (salesAsync.value case final state?) ...[
+                      const SizedBox(height: 8),
+                      SalesTotalsStrip(state: state),
+                    ],
+                    const SizedBox(height: 8),
                     Expanded(
                       child: salesAsync.when(
                         loading: () {
@@ -148,6 +164,21 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
     );
   }
 
+  /// Saves the listed sales (current search and period) as a CSV file,
+  /// with the totals by payment type, the gross total (before returns),
+  /// returns and the net total at the end.
+  Future<void> _export(SalesState state) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final message = await CsvExport.save(
+      suggestedName:
+          'sales-${DateFormat('yyyyMMdd').format(DateTime.now())}.csv',
+      rows: salesCsvRows(state),
+    );
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   /// Search box with the period selector beside it; stacked on phones
   /// (same breakpoint as the product catalog's search row).
   Widget _buildSearchAndPeriodRow(PeriodPreset? period) {
@@ -183,7 +214,7 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SearchBox(child: searchField),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Align(alignment: Alignment.centerLeft, child: periodDropdown),
             ],
           );
@@ -191,11 +222,137 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
         return Row(
           children: [
             SearchBox.inRow(searchField),
-            const SizedBox(width: 16),
+            const SizedBox(width: 8),
             periodDropdown,
           ],
         );
       },
+    );
+  }
+}
+
+/// Spreadsheet rows for [state]'s sales: one row per sale, then totals.
+List<List<Object?>> salesCsvRows(SalesState state) {
+  String paymentLabel(String name) => PaymentMethod.values
+      .firstWhere((m) => m.name == name, orElse: () => PaymentMethod.cash)
+      .label;
+  final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
+  return [
+    [
+      'Invoice',
+      'Date',
+      'Status',
+      'Payment',
+      'Customer',
+      'Sold by',
+      'Subtotal',
+      'Discount',
+      'Tax',
+      'Total',
+      'Refunded',
+      'Net',
+    ],
+    for (final sale in state.sales)
+      [
+        sale.invoiceNumber,
+        dateFormat.format(sale.createdAt.toLocal()),
+        sale.status.label,
+        paymentLabel(sale.paymentMethod),
+        sale.customerName ?? '',
+        sale.sellerName ?? '',
+        CsvExport.amount(sale.subtotalCents),
+        CsvExport.amount(sale.discountCents),
+        CsvExport.amount(sale.taxCents),
+        CsvExport.amount(sale.totalCents),
+        CsvExport.amount(sale.refundedCents),
+        CsvExport.amount(sale.netTotalCents),
+      ],
+    const <Object?>[],
+    for (final entry in state.totalsByPayment.entries)
+      [
+        '${entry.key.label} total',
+        ...List.filled(10, ''),
+        CsvExport.amount(entry.value),
+      ],
+    [
+      'Gross total',
+      ...List.filled(10, ''),
+      CsvExport.amount(state.grossTotalCents),
+    ],
+    if (state.refundedCents > 0) ...[
+      [
+        'Returns',
+        ...List.filled(10, ''),
+        CsvExport.amount(state.refundedCents),
+      ],
+      [
+        'Net total',
+        ...List.filled(10, ''),
+        CsvExport.amount(state.netTotalCents),
+      ],
+    ],
+  ];
+}
+
+/// Bills count, gross total (before returns) and the total per payment
+/// type, then returns and the net total when there were any; in the same
+/// style as the Inventory screen's figures. Wraps onto more lines on phones.
+class SalesTotalsStrip extends ConsumerWidget {
+  const SalesTotalsStrip({required this.state, super.key});
+
+  final SalesState state;
+
+  static const _paymentIcons = {
+    PaymentMethod.cash: Icons.payments_outlined,
+    PaymentMethod.card: Icons.credit_card,
+    PaymentMethod.digital: Icons.qr_code_2,
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(currencyProvider);
+    String money(int cents) =>
+        CurrencyFormatter.formatCents(cents, currency: currency);
+
+    return Wrap(
+      key: const Key('salesTotals'),
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        SummaryTile(
+          label: 'Bills',
+          value: '${state.sales.length}',
+          icon: Icons.receipt_long_outlined,
+        ),
+        SummaryTile(
+          key: const Key('salesGrossTotal'),
+          label: 'Gross total',
+          value: money(state.grossTotalCents),
+          icon: Icons.summarize_outlined,
+          emphasis: true,
+        ),
+        for (final entry in state.totalsByPayment.entries)
+          SummaryTile(
+            key: Key('salesTotal-${entry.key.name}'),
+            label: entry.key.label,
+            value: money(entry.value),
+            icon: _paymentIcons[entry.key]!,
+          ),
+        if (state.refundedCents > 0) ...[
+          SummaryTile(
+            key: const Key('salesReturns'),
+            label: 'Returns',
+            value: '- ${money(state.refundedCents)}',
+            icon: Icons.assignment_return_outlined,
+          ),
+          SummaryTile(
+            key: const Key('salesNetTotal'),
+            label: 'Net total',
+            value: money(state.netTotalCents),
+            icon: Icons.account_balance_wallet_outlined,
+          ),
+        ],
+      ],
     );
   }
 }
@@ -248,7 +405,7 @@ class SalesTableHeader extends StatelessWidget {
     );
     return Container(
       key: const Key('salesTableHeader'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         border: Border(

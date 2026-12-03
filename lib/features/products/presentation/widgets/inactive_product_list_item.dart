@@ -14,7 +14,7 @@ class InactiveProductListItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 4),
       child: ListTile(
         onTap: () async {
           await showDialog<bool>(

@@ -108,13 +108,16 @@ class CategoryNavigationPane extends StatelessWidget {
       );
     }
 
+    // A phone held sideways shares the width with products (and the PoS
+    // cart): a narrower column.
+    final sideways = Breakpoints.iconsOnlyNavigation(context);
     return SizedBox(
-      width: 220,
+      width: sideways ? 160 : 200,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: Text(
               'Categories',
               style: Theme.of(context).textTheme.titleMedium

@@ -94,7 +94,7 @@ void main() {
   });
 
   testWidgets(
-    'phone sideways: cart button, sheet shows items left and totals right',
+    'phone sideways: the cart is a third column beside categories and products',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(891, 411);
@@ -146,15 +146,16 @@ void main() {
       }
 
       await settle();
-      expect(find.text('Current Cart'), findsNothing, reason: 'no column');
-      expect(find.byKey(const Key('openCart')), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('openCart')));
-      await settle();
-      expect(find.text('Current Cart'), findsOneWidget);
-      const middle = 891 / 2;
-      expect(tester.getCenter(find.text('Masala Tea')).dx, lessThan(middle));
-      expect(tester.getCenter(find.text('Checkout')).dx, greaterThan(middle));
+      expect(find.byKey(const Key('openCart')), findsNothing, reason: 'no bar');
+      // The cart column is the right-most 300 px, items and Checkout in it.
+      const cartLeft = 891 - 300;
+      expect(
+        tester.getCenter(find.text('Masala Tea').last).dx,
+        greaterThan(cartLeft),
+      );
+      expect(tester.getCenter(find.text('Checkout')).dx, greaterThan(cartLeft));
+      expect(find.text('Categories'), findsOneWidget);
+      expect(tester.getCenter(find.text('Categories')).dx, lessThan(160));
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),

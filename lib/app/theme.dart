@@ -103,6 +103,15 @@ ThemeData buildAppTheme(AppColorTheme colorTheme) {
 
   return base.copyWith(
     textTheme: textTheme,
+    // Compact everywhere: shorter buttons, chips, list rows and fields, so
+    // more rows fit on a screen. Buttons keep 48 px tap targets on phones
+    // (materialTapTargetSize stays padded there).
+    visualDensity: VisualDensity.compact,
+    listTileTheme: const ListTileThemeData(
+      contentPadding: EdgeInsets.symmetric(horizontal: 12),
+      minVerticalPadding: 4,
+      horizontalTitleGap: 12,
+    ),
     scaffoldBackgroundColor: const Color(0xFFF5F7FA),
     iconTheme: const IconThemeData(size: 24),
     appBarTheme: AppBarTheme(
@@ -112,7 +121,10 @@ ThemeData buildAppTheme(AppColorTheme colorTheme) {
       elevation: 0,
       titleTextStyle: textTheme.titleLarge?.copyWith(color: Colors.white),
     ),
-    cardTheme: CardThemeData(shape: shape),
+    cardTheme: CardThemeData(
+      shape: shape,
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+    ),
     dialogTheme: DialogThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       titleTextStyle: textTheme.titleLarge?.copyWith(
@@ -122,6 +134,7 @@ ThemeData buildAppTheme(AppColorTheme colorTheme) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
+      isDense: true,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(_radius)),
     ),
     filledButtonTheme: FilledButtonThemeData(

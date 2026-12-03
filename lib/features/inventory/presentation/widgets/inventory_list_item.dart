@@ -24,7 +24,7 @@ class InventoryListItem extends ConsumerWidget {
     final compact = Breakpoints.isCompactOrLargeText(context);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 4),
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: isLowStock

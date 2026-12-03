@@ -15,6 +15,7 @@ import '../widgets/category_spend_card.dart';
 import '../widgets/expense_form_dialog.dart';
 import '../widgets/recurring_expenses_dialog.dart';
 import '../../../../app/widgets/search_box.dart';
+import '../../../../app/widgets/summary_tile.dart';
 import '../../../../app/navigation/app_navigation_shell.dart';
 
 class ExpensesScreen extends ConsumerStatefulWidget {
@@ -60,6 +61,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
             e.referenceNo,
             e.note,
           ],
+        const <Object?>[],
+        for (final entry in _totalsByCategory(state).entries)
+          ['${entry.key} total', '', CsvExport.amount(entry.value)],
+        ['Total', '', CsvExport.amount(state.totalCents)],
       ],
     );
     if (message != null) {
@@ -86,6 +91,35 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
         );
       }
     });
+
+    final period = PeriodDropdown(
+      selected: asyncState.value?.period ?? PeriodPreset.month,
+      onChanged: viewModel.setPeriod,
+    );
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final searchField = TextField(
+      controller: _search,
+      decoration: InputDecoration(
+        labelText: 'Search expenses',
+        hintText: 'Vendor, note or reference',
+        prefixIcon: const Icon(Icons.search),
+        suffixIcon: IconButton(
+          tooltip: 'Clear search',
+          icon: const Icon(Icons.clear),
+          onPressed: () {
+            _search.clear();
+            viewModel.search('');
+          },
+        ),
+      ),
+      onChanged: viewModel.search,
+    );
+    final addButton = FilledButton.icon(
+      key: const Key('addExpenseButton'),
+      onPressed: () => showExpenseFormDialog(context),
+      icon: const Icon(Icons.add),
+      label: Text(compact ? 'Add' : 'Add expense'),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -120,57 +154,44 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Flex(
-                // Phones: period selector under the search box.
-                direction: compact ? Axis.vertical : Axis.horizontal,
-                crossAxisAlignment: compact
-                    ? CrossAxisAlignment.stretch
-                    : CrossAxisAlignment.center,
-                children: [
-                  Flexible(
-                    // Loose flex in a column would need a bounded height.
-                    flex: compact ? 0 : 1,
-                    child: SearchBox(
-                      child: TextField(
-                        controller: _search,
-                        decoration: InputDecoration(
-                          labelText: 'Search expenses',
-                          hintText: 'Vendor, note or reference',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: IconButton(
-                            tooltip: 'Clear search',
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _search.clear();
-                              viewModel.search('');
-                            },
-                          ),
-                        ),
-                        onChanged: viewModel.search,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16, height: 8),
-                  PeriodDropdown(
-                    selected: asyncState.value?.period ?? PeriodPreset.month,
-                    onChanged: viewModel.setPeriod,
+              // Search and Add on one row; the period selector joins them on
+              // wide screens and sits below on phones. With large text the
+              // search box gets a row of its own.
+              if (largeText) ...[
+                SearchBox(child: searchField),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [period, addButton],
+                ),
+              ] else ...[
+                Row(
+                  children: [
+                    SearchBox.inRow(searchField),
+                    if (!compact) ...[const SizedBox(width: 8), period],
+                    const SizedBox(width: 8),
+                    addButton,
+                  ],
+                ),
+                if (compact) ...[
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: period,
                   ),
                 ],
-              ),
-              // Just below the search field, like "Add product".
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FilledButton.icon(
-                    key: const Key('addExpenseButton'),
-                    onPressed: () => showExpenseFormDialog(context),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add expense'),
-                  ),
+              ],
+              if (asyncState.value case final state?) ...[
+                const SizedBox(height: 8),
+                _MonthCategoryTotals(
+                  state: state,
+                  onCategoryTap: (id) =>
+                      viewModel.setCategory(state.categoryId == id ? null : id),
                 ),
-              ),
-              const SizedBox(height: 12),
+              ],
+              const SizedBox(height: 8),
               Expanded(
                 child: asyncState.when(
                   loading: () =>
@@ -260,15 +281,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(flex: 3, child: _ExpenseList(state: state)),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 12),
                         SizedBox(
                           width: 340,
                           child: ListView(
-                            children: [
-                              total,
-                              const SizedBox(height: 12),
-                              spend,
-                            ],
+                            children: [total, const SizedBox(height: 8), spend],
                           ),
                         ),
                       ],
@@ -280,6 +297,65 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The listed expenses' amounts per category name, highest first.
+Map<String, int> _totalsByCategory(ExpensesState state) {
+  final totals = <String, int>{};
+  for (final e in state.expenses) {
+    final name = state.categoryById(e.categoryId)?.name ?? 'Unknown';
+    totals[name] = (totals[name] ?? 0) + e.amountCents;
+  }
+  final sorted = totals.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  return Map.fromEntries(sorted);
+}
+
+/// This month's spending: the total, then one tile per category (tap to
+/// show only that category). Always the current month, whatever period the
+/// list below shows.
+class _MonthCategoryTotals extends ConsumerWidget {
+  const _MonthCategoryTotals({
+    required this.state,
+    required this.onCategoryTap,
+  });
+
+  final ExpensesState state;
+  final ValueChanged<String> onCategoryTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currency = ref.watch(currencyProvider);
+    String money(int cents) =>
+        CurrencyFormatter.formatCents(cents, currency: currency);
+
+    return Wrap(
+      key: const Key('expenseMonthTotals'),
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        SummaryTile(
+          key: const Key('expenseMonthTotal'),
+          label: 'This month',
+          value: money(state.monthTotalCents),
+          icon: Icons.calendar_month_outlined,
+          emphasis: true,
+        ),
+        for (final spend in state.monthSpend)
+          SummaryTile(
+            key: Key('expenseMonthTotal-${spend.category.id}'),
+            label: spend.category.name,
+            value: money(spend.spentCents),
+            icon: spend.isOverBudget ? Icons.warning_amber : Icons.circle,
+            iconColor: spend.isOverBudget
+                ? Theme.of(context).colorScheme.error
+                : Color(spend.category.color),
+            selected: state.categoryId == spend.category.id,
+            onTap: () => onCategoryTap(spend.category.id),
+          ),
+      ],
     );
   }
 }
@@ -302,7 +378,7 @@ class _TotalCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -399,7 +475,7 @@ class ExpenseTile extends ConsumerWidget {
     ].join(' · ');
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 4),
       child: ListTile(
         onTap: () => showExpenseFormDialog(context, expense: expense),
         leading: CircleAvatar(

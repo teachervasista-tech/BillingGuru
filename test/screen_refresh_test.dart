@@ -80,10 +80,7 @@ void main() {
     expect(find.byType(CopyrightBanner), findsNothing);
     // The search box is capped instead of filling the row.
     final search = tester.getSize(
-      find.descendant(
-        of: find.byType(SearchBox),
-        matching: find.byType(TextField),
-      ),
+      find.widgetWithText(TextField, 'Search expenses'),
     );
     expect(search.width, lessThanOrEqualTo(searchFieldMaxWidth));
   });

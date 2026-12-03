@@ -24,9 +24,10 @@ abstract final class Breakpoints {
     return size.width > size.height && size.shortestSide < compact;
   }
 
-  /// Outer padding of a screen body: tighter on phones.
+  /// Outer padding of a screen body: kept small so lists get the room;
+  /// tighter on phones.
   static EdgeInsets pagePadding(BuildContext context) =>
-      EdgeInsets.all(isCompact(context) ? 12 : 24);
+      EdgeInsets.all(isCompact(context) ? 8 : 16);
 }
 
 /// For a screen laid out as a header above an `Expanded` list. When the

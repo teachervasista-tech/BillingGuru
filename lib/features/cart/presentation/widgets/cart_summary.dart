@@ -19,11 +19,14 @@ import '../../../customers/presentation/widgets/customer_dialogs.dart';
 import '../view_models/cart_view_model.dart';
 
 class CartSummary extends ConsumerWidget {
-  const CartSummary({super.key, this.inSheet = false});
+  const CartSummary({super.key, this.inSheet = false, this.dense = false});
 
   /// Shown in the phone's cart sheet: the sheet closes when the cart goes to
   /// payment or is printed, so the PoS screen is in view again.
   final bool inSheet;
+
+  /// Sideways phone cart column: subtotal and tax on one line, small gaps.
+  final bool dense;
 
   String formatMoney(WidgetRef ref, int cents) {
     final currency = ref.watch(currencyProvider);
@@ -73,10 +76,12 @@ class CartSummary extends ConsumerWidget {
     final cartViewModel = ref.read(cartProvider.notifier);
     final checkoutEnabled = ref.watch(appFeaturesProvider).checkoutEnabled;
 
+    final gap = SizedBox(height: dense ? 4 : 8);
+
     return Card(
-      margin: const EdgeInsets.all(16),
+      margin: EdgeInsets.all(dense ? 4 : 8),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(dense ? 8 : 12),
         child: Column(
           children: [
             Row(
@@ -97,22 +102,31 @@ class CartSummary extends ConsumerWidget {
             ),
             if (ref.watch(appFeaturesProvider).customersEnabled)
               const _CustomerRow(),
-            const SizedBox(height: 12),
-            _SummaryRow(
-              label: 'Subtotal',
-              value: formatMoney(ref, cartViewModel.subtotalCents),
-            ),
-            _SummaryRow(
-              label: 'Tax',
-              value: formatMoney(ref, cartViewModel.taxCents),
-            ),
-            const Divider(),
+            gap,
+            if (dense)
+              _SummaryRow(
+                label: 'Subtotal · Tax',
+                value:
+                    '${formatMoney(ref, cartViewModel.subtotalCents)} · '
+                    '${formatMoney(ref, cartViewModel.taxCents)}',
+              )
+            else ...[
+              _SummaryRow(
+                label: 'Subtotal',
+                value: formatMoney(ref, cartViewModel.subtotalCents),
+              ),
+              _SummaryRow(
+                label: 'Tax',
+                value: formatMoney(ref, cartViewModel.taxCents),
+              ),
+            ],
+            Divider(height: dense ? 8 : 16),
             _SummaryRow(
               label: 'Total',
               value: formatMoney(ref, cartViewModel.totalCents),
               isTotal: true,
             ),
-            const SizedBox(height: 12),
+            gap,
             if (checkoutEnabled)
               FilledButton.icon(
                 onPressed: cart.isEmpty
@@ -149,7 +163,7 @@ class _CustomerRow extends ConsumerWidget {
     final notifier = ref.read(selectedCustomerProvider.notifier);
 
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
           const Icon(Icons.person_outline, size: 20),
@@ -201,7 +215,7 @@ class _SummaryRow extends StatelessWidget {
         : Theme.of(context).textTheme.bodyMedium;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),

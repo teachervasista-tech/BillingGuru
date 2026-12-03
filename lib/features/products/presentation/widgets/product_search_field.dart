@@ -82,7 +82,7 @@ class _ProductSearchFieldState extends ConsumerState<ProductSearchField> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
           child: SearchBox(
             child: TextField(
               controller: _searchController,
@@ -164,7 +164,7 @@ class _ProductSearchFieldState extends ConsumerState<ProductSearchField> {
                 },
                 child: ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(left: 8, right: 8, bottom: 16),
+                  padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8),
                   itemCount: products.length,
                   itemBuilder: (context, index) {
                     return ProductListItem(

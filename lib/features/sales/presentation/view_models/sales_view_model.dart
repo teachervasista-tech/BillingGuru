@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/database/database_provider.dart';
+import '../../../checkout/domain/payment.dart';
 import '../../../checkout/domain/sale_item.dart';
 import '../../domain/sales_period.dart';
 import '../../data/models/sale_summary.dart';
@@ -38,6 +39,31 @@ class SalesState {
   final List<SaleSummary> sales;
   final String searchText;
   final SalesPeriod period;
+
+  /// Sum of the listed sales as billed, before returns and voids.
+  int get grossTotalCents =>
+      sales.fold(0, (total, sale) => total + sale.totalCents);
+
+  /// Refunded through returns and voids.
+  int get refundedCents =>
+      sales.fold(0, (total, sale) => total + sale.refundedCents);
+
+  /// What was kept: [grossTotalCents] less [refundedCents].
+  int get netTotalCents => grossTotalCents - refundedCents;
+
+  /// [grossTotalCents] split by payment type (before returns), in
+  /// [PaymentMethod] order.
+  Map<PaymentMethod, int> get totalsByPayment {
+    final totals = {for (final method in PaymentMethod.values) method: 0};
+    for (final sale in sales) {
+      final method = PaymentMethod.values.firstWhere(
+        (m) => m.name == sale.paymentMethod,
+        orElse: () => PaymentMethod.cash,
+      );
+      totals[method] = totals[method]! + sale.totalCents;
+    }
+    return totals;
+  }
 }
 
 class SalesViewModel extends AsyncNotifier<SalesState> {

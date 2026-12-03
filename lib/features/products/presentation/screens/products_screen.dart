@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/export/csv_export.dart';
+import '../../data/models/product.dart';
 
 import '../../../../app/widgets/responsive.dart';
 import '../../../auth/presentation/auth_providers.dart';
@@ -54,6 +58,14 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         title: const Text('Products'),
         actions: [
           IconButton(
+            key: const Key('exportProductsCsv'),
+            tooltip: 'Download CSV',
+            icon: const Icon(Icons.download_outlined),
+            onPressed: productsAsync.value == null
+                ? null
+                : () => _export(productsAsync.value!),
+          ),
+          IconButton(
             tooltip: 'Refresh products',
             icon: const Icon(Icons.refresh),
             onPressed: () {
@@ -73,21 +85,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildSearchAndFilterRow(ref),
-                // Just below the search field, like "Add expense".
-                if (ref.watch(canProvider(Permission.manageProducts)))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: FilledButton.icon(
-                        key: const Key('addProductButton'),
-                        onPressed: () => _showAddProductDialog(context),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add product'),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Expanded(child: _buildProductBody(context, ref, productsAsync)),
               ],
             ),
@@ -97,12 +95,28 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     );
   }
 
+  /// Saves the listed products (current search, category and active or
+  /// inactive view) as a CSV file.
+  Future<void> _export(ProductState state) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final message = await CsvExport.save(
+      suggestedName:
+          'products-${DateFormat('yyyyMMdd').format(DateTime.now())}.csv',
+      rows: productsCsvRows(
+        _showInactive ? state.inactiveProducts : state.products,
+      ),
+    );
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   Widget _buildSearchAndFilterRow(WidgetRef ref) {
     final searchField = TextField(
       controller: _searchController,
       decoration: InputDecoration(
         labelText: 'Search products',
-        hintText: 'Search by name or barcode',
+        hintText: 'Name or barcode',
         prefixIcon: const Icon(Icons.search),
         suffixIcon: IconButton(
           tooltip: 'Clear search',
@@ -117,35 +131,55 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         ref.read(productViewModelProvider.notifier).search(value);
       },
     );
-    final inactiveFilter = FilterChip(
-      label: const Text('Inactive products'),
-      selected: _showInactive,
-      onSelected: (value) {
-        setState(() {
-          _showInactive = value;
-        });
+    void setShowInactive(bool value) {
+      setState(() => _showInactive = value);
+      ref.read(productViewModelProvider.notifier).setShowInactive(value);
+    }
 
-        ref.read(productViewModelProvider.notifier).setShowInactive(value);
-      },
-    );
+    final canAdd = ref.watch(canProvider(Permission.manageProducts));
 
+    // One row: search, the inactive filter and Add. Narrow screens use
+    // shorter labels so the search box keeps its room; with large text the
+    // search box gets a row of its own.
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 640) {
+        final narrow = constraints.maxWidth < 640;
+        final controls = [
+          FilterChip(
+            label: Text(narrow ? 'Inactive' : 'Inactive products'),
+            selected: _showInactive,
+            onSelected: setShowInactive,
+          ),
+          if (canAdd) ...[
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              key: const Key('addProductButton'),
+              onPressed: () => _showAddProductDialog(context),
+              icon: const Icon(Icons.add),
+              label: Text(narrow ? 'Add' : 'Add product'),
+            ),
+          ],
+        ];
+        if (_largeText(context)) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SearchBox(child: searchField),
-              Align(alignment: Alignment.centerLeft, child: inactiveFilter),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 0,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: controls,
+              ),
             ],
           );
         }
-
         return Row(
           children: [
             SearchBox.inRow(searchField),
-            const SizedBox(width: 16),
-            inactiveFilter,
+            const SizedBox(width: 8),
+            ...controls,
           ],
         );
       },
@@ -193,7 +227,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             .loadProducts();
                       },
                       child: ListView.builder(
-                        padding: const EdgeInsets.only(right: 16, bottom: 16),
+                        padding: const EdgeInsets.only(bottom: 8),
                         physics: const AlwaysScrollableScrollPhysics(),
                         itemCount: products.length,
                         itemBuilder: (context, index) {
@@ -260,3 +294,37 @@ class _ErrorView extends StatelessWidget {
     );
   }
 }
+
+/// Android font size well above normal: one-row toolbars would squeeze the
+/// search box to nothing.
+bool _largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(1) > 1.3;
+
+/// Spreadsheet rows for [products]: one row each, then the count.
+List<List<Object?>> productsCsvRows(List<Product> products) => [
+  [
+    'Code',
+    'Barcode',
+    'Name',
+    'Category',
+    'Price',
+    'Cost price',
+    'Tax %',
+    'Stock',
+    'Active',
+  ],
+  for (final p in products)
+    [
+      p.shortCode,
+      p.barcode,
+      p.name,
+      p.category,
+      CsvExport.amount(p.priceCents),
+      CsvExport.amount(p.costPriceCents),
+      p.taxRate,
+      p.stockQuantity,
+      p.isActive ? 'Yes' : 'No',
+    ],
+  const <Object?>[],
+  ['Products', products.length],
+];

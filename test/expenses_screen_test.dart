@@ -56,5 +56,20 @@ void main() {
     expect(find.text('1 expense'), findsOneWidget);
     final total = tester.widget<Text>(find.byKey(const Key('expensesTotal')));
     expect(total.data, contains('45'));
+
+    // This month's totals: the month and the Utilities category.
+    final strip = find.byKey(const Key('expenseMonthTotals'));
+    expect(
+      find.descendant(of: strip, matching: find.text('This month')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: strip, matching: find.text('Utilities')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: strip, matching: find.textContaining('45.50')),
+      findsNWidgets(2),
+    );
   });
 }

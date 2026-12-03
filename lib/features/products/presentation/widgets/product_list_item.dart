@@ -57,7 +57,7 @@ class ProductListItem extends ConsumerWidget {
     // PoS: picture, name, available stock, price and Add.
     if (showAddToCart && !showManagementActions) {
       return Card(
-        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: ListTile(
           key: Key('posProduct-${product.id}'),
           leading: ProductThumbnail(
@@ -98,15 +98,15 @@ class ProductListItem extends ConsumerWidget {
     }
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: ListTile(
-        minTileHeight: 72,
+        minTileHeight: 56,
         titleAlignment: ListTileTitleAlignment.center,
         onTap: showManagementActions ? () => _editProduct(context) : null,
         leading: ProductThumbnail(
           imagePath: product.imagePath,
-          width: 56,
-          height: 56,
+          width: 44,
+          height: 44,
         ),
         title: Text(
           product.name,
