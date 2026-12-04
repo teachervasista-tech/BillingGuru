@@ -3,7 +3,7 @@ class AppInfo {
   const AppInfo._();
 
   static const name = 'Katha Pustakam';
-  static const version = '3.0.0';
+  static const version = '4.0.0';
 
   /// Names the app shipped under before, so their backups still restore.
   static const previousNames = ['Billing Guru'];
