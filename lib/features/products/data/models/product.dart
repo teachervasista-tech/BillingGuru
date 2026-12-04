@@ -1,3 +1,7 @@
+import '../../../recipes/domain/stock_unit.dart';
+
+export '../../../recipes/domain/stock_unit.dart' show ProductKind, StockUnit;
+
 class Product {
   const Product({
     required this.id,
@@ -16,6 +20,8 @@ class Product {
     this.cessRateBp = 0,
     this.priceIncludesTax = true,
     this.trackStock = true,
+    this.kind = ProductKind.item,
+    this.unit = StockUnit.pieces,
   }) : gstRateBp = gstRateBp ?? taxRate * 100;
 
   final String id;
@@ -49,6 +55,14 @@ class Product {
   /// False for dishes made to order: they sell whatever the count says.
   final bool trackStock;
 
+  /// Ingredients are only used in recipes and are not sold at the PoS.
+  final ProductKind kind;
+
+  /// What the stock is counted in (grams or millilitres for ingredients).
+  final StockUnit unit;
+
+  bool get isSellable => kind != ProductKind.ingredient;
+
   /// How many more can be put in a cart that already holds [inCart].
   bool canSellMore(int inCart) => !trackStock || inCart < stockQuantity;
 
@@ -69,6 +83,8 @@ class Product {
     int? cessRateBp,
     bool? priceIncludesTax,
     bool? trackStock,
+    ProductKind? kind,
+    StockUnit? unit,
   }) {
     return Product(
       id: id ?? this.id,
@@ -87,6 +103,8 @@ class Product {
       cessRateBp: cessRateBp ?? this.cessRateBp,
       priceIncludesTax: priceIncludesTax ?? this.priceIncludesTax,
       trackStock: trackStock ?? this.trackStock,
+      kind: kind ?? this.kind,
+      unit: unit ?? this.unit,
     );
   }
 }

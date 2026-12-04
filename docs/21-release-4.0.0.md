@@ -8,12 +8,12 @@ in phases. Each phase is added here when it lands.
 | 1 | GST-compliant billing | Done |
 | 2 | UPI and card payments, split bills, day close, reconciliation | Done |
 | 3 | Orders, kitchen tickets (KOT) and kitchen display (Restaurant module) | Done |
-| 4 | Recipes, ingredient stock and food cost (Restaurant module) | Planned |
+| 4 | Recipes, ingredient stock and food cost (Restaurant module) | Done |
 | 5 | Zomato and Swiggy orders (manual first, then a connector) | Planned |
 
 ## Before you upgrade
 
-- **Database update (v10 to v12).** It runs by itself the first time 4.0.0 starts.
+- **Database update (v10 to v13).** It runs by itself the first time 4.0.0 starts.
   Make a backup first (Settings → Data → Back up now). A 4.0.0 backup cannot
   be restored into 3.x.
 - **Update the PC and the phones together.**
@@ -206,6 +206,53 @@ sends every till's orders back down, so all devices see the same tables. A
 newly paired phone gets the last two days of orders. When two devices change
 the same order at the same moment, the later change wins.
 
+### Recipes, ingredient stock and food cost
+
+These appear when the Orders or Kitchen module is on.
+
+**Ingredients.** In the product form, set **Type** to *Ingredient* and
+choose how its stock is counted: pieces, grams or millilitres. Ingredients
+do not appear at the till. Their cost price is per kg or per litre, as
+suppliers quote it, and stock is received in kg or litres (2.5 kg is typed
+as `2.5`).
+
+**Recipes.** Open a dish in Products and choose **Recipe and food cost**.
+List what one portion uses (for example 250 g rice and 20 ml oil). The
+dialog shows the cost per portion, the food cost percentage and the margin
+as you type. Saving sets the dish's cost price, so profit reports use it.
+When an ingredient's cost changes on receiving stock, every dish that uses
+it is re-priced.
+
+**Selling and voiding.** Selling a dish with a recipe takes its ingredients
+out of stock. Voiding the bill puts them back. Returns do not, because the
+food was made.
+
+**Wastage and stock counts.** In Inventory, **Adjust stock** now has three
+choices:
+
+- **Add**: receive stock, with a cost per piece, kg or litre.
+- **Remove**: take stock out. Tick *Wasted or spoiled* for food thrown away,
+  and give a reason if you like.
+- **Count**: type what is on the shelf. The app records the difference.
+
+**Food cost report.** Reports has a **Food cost** card for the chosen
+period:
+
+- **Food sales**: sales of dishes that have a recipe.
+- **By recipe**: what the recipes say those dishes used.
+- **Wasted**, and **Missing at counts**: a shortfall found at a stock count.
+- **Actual food cost**: the sum of the three, as an amount and a percentage
+  of food sales.
+
+Below that come the dishes with their food cost percentage (over 40% in
+red), the biggest ingredient costs, and **Buy soon**: ingredients that will
+run out within 3 days at the last 14 days' pace, with how much to buy for a
+week. Ingredient costs are today's average cost prices.
+
+**Phones.** Recipes come down from the PC and are read-only on a phone.
+Sales and voids on a phone use up and restore ingredients the same way, and
+the stock changes reach the PC.
+
 ## Not included
 
 - E-invoicing (IRN / e-invoice QR) and e-way bills.
@@ -214,3 +261,6 @@ the same order at the same moment, the later change wins.
   checked later against statements.
 - Splitting one table's bill between guests, merging tables and course
   timing (fire / hold) for kitchen tickets.
+- Recipes inside recipes (a sauce made in bulk and used by several dishes),
+  yield or trim percentages, and a supplier list. Units are pieces, grams
+  and millilitres only.

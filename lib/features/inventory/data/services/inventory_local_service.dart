@@ -6,6 +6,8 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/database/migrations.dart';
 import '../../../checkout/domain/payment.dart';
 import '../../../expenses/domain/expense.dart';
+import '../../../recipes/data/recipe_service.dart';
+import '../../../recipes/domain/stock_unit.dart';
 import '../models/inventory_item.dart';
 import '../../../../licensing/license_guard.dart';
 
@@ -44,7 +46,10 @@ class InventoryLocalService {
         p.stock_quantity,
         p.price_cents,
         p.cost_price_cents,
-        p.is_active
+        p.is_active,
+        p.kind,
+        p.unit,
+        p.track_stock
       FROM products p
       ${conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')}'}
       ORDER BY p.name COLLATE NOCASE ASC
@@ -79,7 +84,7 @@ class InventoryLocalService {
     await db.transaction((transaction) async {
       final rows = await transaction.query(
         'products',
-        columns: ['name', 'stock_quantity', 'cost_price_cents'],
+        columns: ['name', 'stock_quantity', 'cost_price_cents', 'unit'],
         where: 'id = ? AND is_active = 1',
         whereArgs: [productId],
         limit: 1,
@@ -108,8 +113,10 @@ class InventoryLocalService {
         whereArgs: [productId],
       );
 
+      // Grams and millilitres are costed per kg / litre.
+      final unit = StockUnit.parse(row['unit'] as String?);
       String? expenseId;
-      final totalCost = (unitCostCents ?? 0) * quantity;
+      final totalCost = unit.costOf(quantity, unitCostCents ?? 0);
       if (recordExpense && totalCost > 0) {
         final expense = Expense(
           id: 'exp-${_movementId(productId, 'in')}',
@@ -117,7 +124,7 @@ class InventoryLocalService {
           amountCents: totalCost,
           paymentMethod: paymentMethod,
           vendor: supplier,
-          note: '${row['name']} x $quantity',
+          note: '${row['name']} x ${unit.format(quantity)}',
           expenseDate: now,
           createdAt: now,
         );
@@ -140,6 +147,14 @@ class InventoryLocalService {
         'expense_id': expenseId,
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
+      // Dishes made with this ingredient now cost something else.
+      final dishCosts = newCost == oldCost
+          ? const <String, int>{}
+          : await RecipeService.refreshDishCosts(
+              transaction,
+              ingredientIds: [productId],
+            );
+
       if (SyncOutbox.enabled) {
         await SyncOutbox.record(
           transaction,
@@ -155,15 +170,20 @@ class InventoryLocalService {
           sets: [
             if (unitCostCents != null)
               SyncSet('products', productId, {'cost_price_cents': newCost}),
+            ...RecipeService.costSets(dishCosts),
           ],
         );
       }
     });
   }
 
+  /// Takes stock out: a correction (`adjustment`) or food thrown away
+  /// (`wastage`, with an optional reason in [note]).
   Future<void> decreaseStock({
     required String productId,
     required int quantity,
+    bool wastage = false,
+    String? note,
   }) async {
     LicenseGuard.ensureCanEdit();
     if (quantity <= 0) {
@@ -202,10 +222,11 @@ class InventoryLocalService {
       await transaction.insert('stock_movements', {
         'id': movementId,
         'product_id': productId,
-        'movement_type': 'adjustment',
+        'movement_type': wastage ? 'wastage' : 'adjustment',
         'quantity': -quantity,
         'reference_id': null,
         'created_at': DateTime.now().toIso8601String(),
+        'note': (note?.trim().isEmpty ?? true) ? null : note!.trim(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
       if (SyncOutbox.enabled) {
@@ -223,6 +244,60 @@ class InventoryLocalService {
     });
   }
 
+  /// Records a physical count: stock becomes [counted]; the difference is
+  /// kept as a `stock_count` movement (food cost counts a shortfall as
+  /// lost). Returns the difference (negative = missing).
+  Future<int> countStock({
+    required String productId,
+    required int counted,
+    String? note,
+  }) async {
+    LicenseGuard.ensureCanEdit();
+    if (counted < 0) throw ArgumentError('A count cannot be negative.');
+    final db = await database.database;
+    var difference = 0;
+    await db.transaction((transaction) async {
+      final rows = await transaction.query(
+        'products',
+        columns: ['stock_quantity'],
+        where: 'id = ?',
+        whereArgs: [productId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw Exception('Product was not found.');
+      difference = counted - (rows.first['stock_quantity'] as int);
+      if (difference == 0) return;
+      await transaction.rawUpdate(
+        'UPDATE products SET stock_quantity = stock_quantity + ? WHERE id = ?',
+        [difference, productId],
+      );
+      final movementId = _movementId(productId, 'count');
+      await transaction.insert('stock_movements', {
+        'id': movementId,
+        'product_id': productId,
+        'movement_type': 'stock_count',
+        'quantity': difference,
+        'reference_id': null,
+        'created_at': DateTime.now().toIso8601String(),
+        'note': (note?.trim().isEmpty ?? true) ? null : note!.trim(),
+      });
+      if (SyncOutbox.enabled) {
+        // A difference, not the count: sales on other tills still add up.
+        await SyncOutbox.record(
+          transaction,
+          kind: 'stock',
+          rows: [
+            await SyncOutbox.rowOf(transaction, 'stock_movements', movementId),
+          ],
+          deltas: [
+            SyncDelta('products', productId, 'stock_quantity', difference),
+          ],
+        );
+      }
+    });
+    return difference;
+  }
+
   InventoryItem _fromMap(Map<String, Object?> map) {
     return InventoryItem(
       productId: map['id'] as String,
@@ -233,6 +308,9 @@ class InventoryLocalService {
       priceCents: map['price_cents'] as int,
       costPriceCents: map['cost_price_cents'] as int? ?? 0,
       isActive: (map['is_active'] as int) == 1,
+      kind: ProductKind.parse(map['kind'] as String?),
+      unit: StockUnit.parse(map['unit'] as String?),
+      trackStock: (map['track_stock'] as int? ?? 1) == 1,
     );
   }
 

@@ -20,6 +20,7 @@ final Map<int, Migration> appMigrations = {
   10: _v10Gst,
   11: _v11Payments,
   12: _v12Restaurant,
+  13: _v13Recipes,
 };
 
 /// Tables the PC sends down to paired phones. Each carries a `sync_rev`
@@ -27,7 +28,14 @@ final Map<int, Migration> appMigrations = {
 /// "everything changed since rev N" without any service having to know.
 /// Parents come before children (stations before categories that use them,
 /// orders before their items).
-const syncedDownTables = [..._v9SyncedTables, ..._v12SyncedTables];
+const syncedDownTables = [
+  ..._v9SyncedTables,
+  ..._v12SyncedTables,
+  ..._v13SyncedTables,
+];
+
+/// Recipes come from the PC.
+const _v13SyncedTables = ['recipe_lines'];
 
 const _v9SyncedTables = ['users', 'product_categories', 'products'];
 
@@ -865,6 +873,51 @@ Future<void> _v12Restaurant(DatabaseExecutor db) async {
   );
 
   for (final table in _v12SyncedTables) {
+    await _addSyncTriggers(db, table);
+  }
+}
+
+// v12 -> v13: recipes and food cost. Products can be ingredients (hidden
+// from the PoS) counted in pieces, grams or millilitres; a dish's recipe
+// lists what one portion uses. Stock movements get a note (wastage reason).
+Future<void> _v13Recipes(DatabaseExecutor db) async {
+  await addColumnIfMissing(
+    db,
+    'products',
+    'kind',
+    "TEXT NOT NULL DEFAULT 'item'",
+  );
+  await addColumnIfMissing(
+    db,
+    'products',
+    'unit',
+    "TEXT NOT NULL DEFAULT 'pcs'",
+  );
+  await addColumnIfMissing(db, 'stock_movements', 'note', 'TEXT');
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS recipe_lines (
+      id TEXT PRIMARY KEY,
+      product_id TEXT NOT NULL,
+      ingredient_id TEXT NOT NULL,
+      quantity REAL NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_recipe_lines_product '
+    'ON recipe_lines (product_id)',
+  );
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_recipe_lines_ingredient '
+    'ON recipe_lines (ingredient_id)',
+  );
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_stock_movements_type '
+    'ON stock_movements (movement_type, created_at)',
+  );
+  for (final table in _v13SyncedTables) {
     await _addSyncTriggers(db, table);
   }
 }

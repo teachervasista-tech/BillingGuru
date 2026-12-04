@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/widgets/responsive.dart';
+import '../../../recipes/domain/stock_unit.dart';
 import '../../data/models/inventory_item.dart';
 import '../view_models/inventory_view_model.dart';
 import 'stock_adjustment_dialog.dart';
@@ -41,13 +42,20 @@ class InventoryListItem extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Price: ${formatMoney(ref, item.priceCents)}'
-              '${item.costPriceCents > 0 ? '  ·  Cost: ${formatMoney(ref, item.costPriceCents)}' : ''}',
+              [
+                if (item.kind == ProductKind.item)
+                  'Price: ${formatMoney(ref, item.priceCents)}'
+                else
+                  'Ingredient',
+                if (item.costPriceCents > 0)
+                  'Cost: ${formatMoney(ref, item.costPriceCents)}'
+                      '${item.unit == StockUnit.pieces ? '' : ' / ${item.unit.priceUnit}'}',
+              ].join('  ·  '),
             ),
             // Phones: stock level here instead of a wide trailing column.
             if (compact)
               Text(
-                'Stock: ${item.stockQuantity} · '
+                'Stock: ${item.stockLabel} · '
                 '${isLowStock ? 'Low stock' : 'In stock'}',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
@@ -77,7 +85,7 @@ class InventoryListItem extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '${item.stockQuantity}',
+                          item.stockLabel,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 color: isLowStock ? Colors.red : Colors.green,
@@ -120,6 +128,7 @@ class InventoryListItem extends ConsumerWidget {
           productName: item.name,
           currentStock: item.stockQuantity,
           currentCostCents: item.costPriceCents,
+          unit: item.unit,
         );
       },
     );
@@ -130,20 +139,29 @@ class InventoryListItem extends ConsumerWidget {
 
     final viewModel = ref.read(inventoryViewModelProvider.notifier);
 
-    if (result.isIncrease) {
-      await viewModel.increaseStock(
-        productId: item.productId,
-        quantity: result.quantity,
-        unitCostCents: result.unitCostCents,
-        supplier: result.supplier,
-        recordExpense: result.recordExpense,
-        paymentMethod: result.paymentMethod,
-      );
-    } else {
-      await viewModel.decreaseStock(
-        productId: item.productId,
-        quantity: result.quantity,
-      );
+    switch (result.mode) {
+      case StockAdjustmentMode.add:
+        await viewModel.increaseStock(
+          productId: item.productId,
+          quantity: result.quantity,
+          unitCostCents: result.unitCostCents,
+          supplier: result.supplier,
+          recordExpense: result.recordExpense,
+          paymentMethod: result.paymentMethod,
+        );
+      case StockAdjustmentMode.remove:
+        await viewModel.decreaseStock(
+          productId: item.productId,
+          quantity: result.quantity,
+          wastage: result.wastage,
+          note: result.note,
+        );
+      case StockAdjustmentMode.count:
+        await viewModel.countStock(
+          productId: item.productId,
+          counted: result.quantity,
+          note: result.note,
+        );
     }
   }
 }

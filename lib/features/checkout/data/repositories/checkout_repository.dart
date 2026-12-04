@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../../../recipes/data/recipe_service.dart';
+
 import '../../../../core/database/app_database.dart';
 import '../../../../core/sync/sync_change.dart';
 import '../../../../core/sync/sync_outbox.dart';
@@ -142,6 +144,13 @@ class CheckoutRepository {
       }
 
       final createdAt = sale.createdAt.toIso8601String();
+      // Dishes with a recipe use up their ingredients.
+      final consumption = await RecipeService.consume(
+        transaction,
+        saleId: sale.id,
+        items: [for (final item in sale.items) (item.productId, item.quantity)],
+        createdAt: createdAt,
+      );
       for (final payment in sale.payments) {
         await transaction.insert('sale_payments', {
           'id': payment.id,
@@ -156,11 +165,17 @@ class CheckoutRepository {
         }, conflictAlgorithm: ConflictAlgorithm.abort);
       }
 
-      if (SyncOutbox.enabled) await _recordSale(transaction, sale);
+      if (SyncOutbox.enabled) {
+        await _recordSale(transaction, sale, consumption);
+      }
     });
   }
 
-  Future<void> _recordSale(Transaction txn, Sale sale) async {
+  Future<void> _recordSale(
+    Transaction txn,
+    Sale sale,
+    ConsumptionChange consumption,
+  ) async {
     final customerId = sale.customerId;
     await SyncOutbox.record(
       txn,
@@ -184,8 +199,11 @@ class CheckoutRepository {
             'stock_movements',
             '${sale.id}-${item.productId}',
           ),
+        for (final id in consumption.movementIds)
+          await SyncOutbox.rowOf(txn, 'stock_movements', id),
       ],
       deltas: [
+        ...consumption.deltas,
         for (final item in sale.items)
           SyncDelta(
             'products',

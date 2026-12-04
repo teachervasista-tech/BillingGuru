@@ -217,6 +217,8 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     int costPriceCents = 0,
     ProductGstFields? gst,
     bool trackStock = true,
+    ProductKind kind = ProductKind.item,
+    StockUnit unit = StockUnit.pieces,
   }) async {
     final repository = ref.read(productRepositoryProvider);
 
@@ -236,6 +238,8 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       cessRateBp: gst?.cessBp ?? 0,
       priceIncludesTax: gst?.priceIncludesTax ?? true,
       trackStock: trackStock,
+      kind: kind,
+      unit: unit,
     );
 
     try {
@@ -261,6 +265,8 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     int? costPriceCents,
     ProductGstFields? gst,
     bool? trackStock,
+    ProductKind? kind,
+    StockUnit? unit,
   }) async {
     final repository = ref.read(productRepositoryProvider);
 
@@ -280,6 +286,8 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       cessRateBp: gst?.cessBp,
       priceIncludesTax: gst?.priceIncludesTax,
       trackStock: trackStock,
+      kind: kind,
+      unit: unit,
     );
 
     try {
@@ -359,7 +367,9 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     final repository = ref.read(productRepositoryProvider);
 
     try {
-      return await repository.findByBarcode(barcode);
+      final product = await repository.findByBarcode(barcode);
+      // Ingredients cannot be sold.
+      return product != null && product.isSellable ? product : null;
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
       return null;

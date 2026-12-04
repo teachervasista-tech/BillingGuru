@@ -602,6 +602,34 @@ as new rows, and ticket status changes as sets. The PC ignores a change to
 an order that is already billed or cancelled, and a ticket status that would
 move a ticket backwards.
 
+## Schema v13: recipes and food cost (4.0.0)
+
+Added by `_v13Recipes`.
+
+| Table / column | Purpose |
+|----------------|---------|
+| `products.kind` | `item` (sold at the till, the default) or `ingredient` (only used in recipes, hidden from the till) |
+| `products.unit` | How stock is counted: `pcs` (default), `g` or `ml`. Stock stays a whole number of this unit; `cost_price_cents` is per piece, per kg or per litre |
+| `recipe_lines` | One ingredient of a dish: `product_id` (the dish), `ingredient_id`, `quantity` (REAL, per portion, in the ingredient's unit), `sort_order` |
+| `stock_movements.note` | Reason for wastage or a count |
+
+New `stock_movements.movement_type` values:
+
+| Type | Written by | Quantity |
+|------|------------|----------|
+| `consumption` | Selling a dish with a recipe (id `<sale>-use-<ingredient>`, `reference_id` = sale) | negative |
+| `consumption_void` | Voiding that sale | positive |
+| `wastage` | Remove stock, ticked as wasted | negative |
+| `stock_count` | Count stock: counted minus expected | either |
+
+A dish's `cost_price_cents` is the cost of its recipe at the ingredients'
+current cost prices. It is recomputed when the recipe is saved and when an
+ingredient's cost changes on receiving stock.
+
+**Sync.** `recipe_lines` has `sync_rev` triggers and goes down to phones;
+deleted lines go down as tombstones. Ingredient stock changes from sales and
+voids go up as deltas with the sale. Dish cost changes go up as sets.
+
 ## Migration Strategy
 
 Database versions managed in initialization:

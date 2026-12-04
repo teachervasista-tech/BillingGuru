@@ -86,7 +86,10 @@ class _ProductSearchFieldState extends ConsumerState<ProductSearchField> {
   Widget build(BuildContext context) {
     final productsAsync = ref.watch(
       productViewModelProvider.select(
-        (value) => value.whenData((state) => state.products),
+        // Ingredients are not sold.
+        (value) => value.whenData(
+          (state) => state.products.where((p) => p.isSellable).toList(),
+        ),
       ),
     );
 

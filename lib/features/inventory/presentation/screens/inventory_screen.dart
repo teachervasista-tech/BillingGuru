@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/export/csv_export.dart';
 import '../../../../core/settings/app_settings_provider.dart';
 import '../../data/models/inventory_item.dart';
+import '../../../recipes/domain/stock_unit.dart';
 
 import '../../../../app/widgets/responsive.dart';
 import '../../../products/presentation/widgets/product_category_pane.dart';
@@ -114,7 +115,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           ? 0
                           : state.items.fold<int>(
                               0,
-                              (total, item) => total + item.stockQuantity,
+                              // Grams and millilitres are not pieces.
+                              (total, item) => item.unit == StockUnit.pieces
+                                  ? total + item.stockQuantity
+                                  : total,
                             );
                       final itemCount = state?.items.length ?? 0;
                       final lowStockOnly = state?.lowStockOnly ?? false;
@@ -244,9 +248,12 @@ List<List<Object?>> inventoryCsvRows(
   var costValue = 0;
   var saleValue = 0;
   for (final item in items) {
-    stock += item.stockQuantity;
-    costValue += item.costPriceCents * item.stockQuantity;
-    saleValue += item.priceCents * item.stockQuantity;
+    if (item.unit == StockUnit.pieces) stock += item.stockQuantity;
+    costValue += item.stockCostCents;
+    // Ingredients are not sold by themselves.
+    if (item.kind == ProductKind.item && item.unit == StockUnit.pieces) {
+      saleValue += item.priceCents * item.stockQuantity;
+    }
   }
   return [
     [
@@ -265,14 +272,18 @@ List<List<Object?>> inventoryCsvRows(
         item.name,
         item.barcode,
         item.category,
-        item.stockQuantity,
+        item.unit == StockUnit.pieces ? item.stockQuantity : item.stockLabel,
         item.isLowStock(threshold: lowStockThreshold)
             ? 'Low stock'
             : 'In stock',
         CsvExport.amount(item.priceCents),
         CsvExport.amount(item.costPriceCents),
-        CsvExport.amount(item.costPriceCents * item.stockQuantity),
-        CsvExport.amount(item.priceCents * item.stockQuantity),
+        CsvExport.amount(item.stockCostCents),
+        CsvExport.amount(
+          item.kind == ProductKind.item && item.unit == StockUnit.pieces
+              ? item.priceCents * item.stockQuantity
+              : 0,
+        ),
       ],
     const <Object?>[],
     [

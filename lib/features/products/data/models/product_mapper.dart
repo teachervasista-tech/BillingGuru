@@ -19,6 +19,8 @@ class ProductMapper {
       cessRateBp: map['cess_rate_bp'] as int? ?? 0,
       priceIncludesTax: (map['price_includes_tax'] as int? ?? 1) == 1,
       trackStock: (map['track_stock'] as int? ?? 1) == 1,
+      kind: ProductKind.parse(map['kind'] as String?),
+      unit: StockUnit.parse(map['unit'] as String?),
     );
   }
 
@@ -40,6 +42,8 @@ class ProductMapper {
       'cess_rate_bp': product.cessRateBp,
       'price_includes_tax': product.priceIncludesTax ? 1 : 0,
       'track_stock': product.trackStock ? 1 : 0,
+      'kind': product.kind.dbValue,
+      'unit': product.unit.dbValue,
     };
   }
 }

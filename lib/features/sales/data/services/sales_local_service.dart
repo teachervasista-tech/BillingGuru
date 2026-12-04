@@ -1,3 +1,5 @@
+import '../../../recipes/data/recipe_service.dart';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -422,6 +424,16 @@ class SalesLocalService {
       whereArgs: [saleId],
     );
 
+    // A voided bill was never served: its dishes' ingredients go back. A
+    // returned dish was made, so they stay used.
+    final restored = kind == 'void'
+        ? await RecipeService.restoreForVoid(
+            txn,
+            saleId: saleId,
+            createdAt: now,
+          )
+        : ConsumptionChange.none;
+
     if (SyncOutbox.enabled) {
       await SyncOutbox.record(
         txn,
@@ -436,8 +448,11 @@ class SalesLocalService {
               'stock_movements',
               '$returnId-${line.item.stringOf('id')}',
             ),
+          for (final id in restored.movementIds)
+            await SyncOutbox.rowOf(txn, 'stock_movements', id),
         ],
         deltas: [
+          ...restored.deltas,
           for (final line in lines) ...[
             SyncDelta(
               'sale_items',

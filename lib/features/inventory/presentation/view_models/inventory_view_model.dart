@@ -159,11 +159,18 @@ class InventoryViewModel extends AsyncNotifier<InventoryState> {
   Future<bool> decreaseStock({
     required String productId,
     required int quantity,
+    bool wastage = false,
+    String? note,
   }) async {
     final repository = ref.read(inventoryRepositoryProvider);
 
     try {
-      await repository.decreaseStock(productId: productId, quantity: quantity);
+      await repository.decreaseStock(
+        productId: productId,
+        quantity: quantity,
+        wastage: wastage,
+        note: note,
+      );
 
       final refreshedState = await _loadState();
 
@@ -173,6 +180,28 @@ class InventoryViewModel extends AsyncNotifier<InventoryState> {
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
 
+      return false;
+    }
+  }
+
+  /// Records a physical count (stock becomes [counted]).
+  Future<bool> countStock({
+    required String productId,
+    required int counted,
+    String? note,
+  }) async {
+    final repository = ref.read(inventoryRepositoryProvider);
+
+    try {
+      await repository.countStock(
+        productId: productId,
+        counted: counted,
+        note: note,
+      );
+      state = AsyncValue.data(await _loadState());
+      return true;
+    } catch (error, stackTrace) {
+      state = AsyncValue.error(error, stackTrace);
       return false;
     }
   }

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../recipes/presentation/recipe_dialog.dart';
 import '../../data/models/product.dart';
 import '../../data/product_category_service.dart';
 import '../view_models/product_view_model.dart';
@@ -45,6 +46,8 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
   late int _gstRateBp;
   late bool _priceIncludesTax;
   late bool _trackStock;
+  late ProductKind _kind;
+  late StockUnit _unit;
 
   bool _isSaving = false;
   bool _hasAddedProduct = false;
@@ -89,6 +92,8 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
     _gstRateBp = product?.gstRateBp ?? gst.defaultRateBp;
     _priceIncludesTax = product?.priceIncludesTax ?? gst.pricesIncludeTax;
     _trackStock = product?.trackStock ?? true;
+    _kind = product?.kind ?? ProductKind.item;
+    _unit = product?.unit ?? StockUnit.pieces;
 
     _categoryController = TextEditingController(text: product?.category ?? '');
     _shortCodeController = TextEditingController(
@@ -174,7 +179,9 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
         imagePath: _imagePath,
         costPriceCents: costPriceCents,
         gst: gstFields,
-        trackStock: _trackStock,
+        trackStock: _trackStock || _kind == ProductKind.ingredient,
+        kind: _kind,
+        unit: _unit,
       );
     } else {
       final oldImagePath = widget.product?.imagePath;
@@ -190,7 +197,9 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
         imagePath: _imagePath,
         costPriceCents: costPriceCents,
         gst: gstFields,
-        trackStock: _trackStock,
+        trackStock: _trackStock || _kind == ProductKind.ingredient,
+        kind: _kind,
+        unit: _unit,
       );
       if (success && oldImagePath != null && oldImagePath != _imagePath) {
         await ProductImageStorage.deleteImage(oldImagePath);
@@ -400,6 +409,84 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
           value: _priceIncludesTax,
           onChanged: (value) => setState(() => _priceIncludesTax = value),
         ),
+      ],
+    );
+  }
+
+  /// Restaurant: sold item or ingredient, what stock is counted in, and the
+  /// recipe of an existing dish.
+  Widget _restaurantFields(BuildContext context) {
+    final product = widget.product;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: DropdownButtonFormField<ProductKind>(
+                key: const Key('productKindField'),
+                initialValue: _kind,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Type'),
+                items: [
+                  for (final kind in ProductKind.values)
+                    DropdownMenuItem(value: kind, child: Text(kind.label)),
+                ],
+                onChanged: (value) =>
+                    setState(() => _kind = value ?? ProductKind.item),
+              ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 220),
+              child: DropdownButtonFormField<StockUnit>(
+                key: const Key('productUnitField'),
+                initialValue: _unit,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Stock counted in',
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: StockUnit.pieces,
+                    child: Text('Pieces'),
+                  ),
+                  DropdownMenuItem(
+                    value: StockUnit.grams,
+                    child: Text('Grams (cost per kg)'),
+                  ),
+                  DropdownMenuItem(
+                    value: StockUnit.millilitres,
+                    child: Text('Millilitres (cost per litre)'),
+                  ),
+                ],
+                onChanged: (value) =>
+                    setState(() => _unit = value ?? StockUnit.pieces),
+              ),
+            ),
+          ],
+        ),
+        if (_kind == ProductKind.ingredient)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Ingredients are not sold at the PoS; recipes use them.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        if (product != null && _kind == ProductKind.item)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('editRecipeButton'),
+              onPressed: () => showRecipeDialog(context, product),
+              icon: const Icon(Icons.menu_book_outlined),
+              label: const Text('Recipe and food cost'),
+            ),
+          ),
       ],
     );
   }
@@ -639,6 +726,8 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                       onChanged: (value) => setState(() => _trackStock = value),
                     ),
                   ),
+                  if (ref.watch(appFeaturesProvider).restaurantEnabled)
+                    _ordered(10, _restaurantFields(context)),
                 ],
               ),
             ),

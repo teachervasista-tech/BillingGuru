@@ -38,7 +38,26 @@ class InventoryRepository {
   Future<void> decreaseStock({
     required String productId,
     required int quantity,
+    bool wastage = false,
+    String? note,
   }) {
-    return localService.decreaseStock(productId: productId, quantity: quantity);
+    return localService.decreaseStock(
+      productId: productId,
+      quantity: quantity,
+      wastage: wastage,
+      note: note,
+    );
+  }
+
+  Future<int> countStock({
+    required String productId,
+    required int counted,
+    String? note,
+  }) {
+    return localService.countStock(
+      productId: productId,
+      counted: counted,
+      note: note,
+    );
   }
 }
