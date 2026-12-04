@@ -16,7 +16,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../cart/presentation/view_models/cart_view_model.dart';
+import '../../domain/payment.dart';
 import '../../domain/payment_option.dart';
+import '../../domain/sale_payment.dart';
+import '../widgets/upi_qr_card.dart';
 import '../../domain/sale.dart';
 import '../providers/payment_options_provider.dart';
 import '../view_models/checkout_view_model.dart';
@@ -32,6 +35,72 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? _selectedOptionId;
 
+  final _tendered = TextEditingController();
+  final _reference = TextEditingController();
+  final _partAmount = TextEditingController();
+
+  /// Part payments entered so far when the bill is split.
+  final List<PaymentEntry> _parts = [];
+  bool _splitting = false;
+
+  @override
+  void dispose() {
+    _tendered.dispose();
+    _reference.dispose();
+    _partAmount.dispose();
+    super.dispose();
+  }
+
+  int? _parseMoney(String text) {
+    final value = double.tryParse(
+      text.replaceAll(RegExp(r'[^0-9.,]'), '').replaceAll(',', '.'),
+    );
+    return value == null ? null : (value * 100).round();
+  }
+
+  int _paidSoFar() => _parts.fold(0, (sum, p) => sum + p.amountCents);
+
+  /// Amount the current tender is for: the rest of the bill, or the part
+  /// typed while splitting.
+  int _currentAmount(int total) {
+    final remaining = total - _paidSoFar();
+    if (!_splitting) return remaining;
+    final typed = _parseMoney(_partAmount.text);
+    return typed == null || typed <= 0 || typed > remaining ? remaining : typed;
+  }
+
+  PaymentEntry _entryFor(PaymentOption option, int amount) {
+    final tendered = option.method == PaymentMethod.cash
+        ? _parseMoney(_tendered.text)
+        : null;
+    return PaymentEntry(
+      method: option.method,
+      amountCents: amount,
+      optionName: option.name,
+      reference: option.method == PaymentMethod.cash ? null : _reference.text,
+      tenderedCents: tendered != null && tendered >= amount ? tendered : null,
+    );
+  }
+
+  /// What the bill is paid with; null while something is still owed.
+  List<PaymentEntry>? _payments(PaymentOption option, int total) {
+    if (_splitting || _parts.isNotEmpty) {
+      return _paidSoFar() == total && _parts.isNotEmpty ? [..._parts] : null;
+    }
+    return [_entryFor(option, total)];
+  }
+
+  void _addPart(PaymentOption option, int total) {
+    final amount = _currentAmount(total);
+    if (amount <= 0) return;
+    setState(() {
+      _parts.add(_entryFor(option, amount));
+      _tendered.clear();
+      _reference.clear();
+      _partAmount.clear();
+    });
+  }
+
   String formatMoney(WidgetRef ref, int cents) {
     final currency = ref.watch(currencyProvider);
 
@@ -46,9 +115,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Future<void> _pay(PaymentOption option) async {
+    final payments = _payments(option, ref.read(billTotalsProvider).totalCents);
+    if (payments == null) return;
     await ref
         .read(checkoutViewModelProvider.notifier)
-        .completeSale(ref, option.method);
+        .completeSale(ref, option.method, payments: payments);
 
     if (!mounted) {
       return;
@@ -69,9 +140,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final cart = ref.read(cartProvider);
     final Sale sale;
     try {
+      final payments = _payments(
+        option,
+        ref.read(billTotalsProvider).totalCents,
+      );
+      if (payments == null) return;
       sale = await ref
           .read(checkoutViewModelProvider.notifier)
-          .recordSale(cart, option.method);
+          .recordSale(cart, option.method, payments: payments);
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -97,6 +173,134 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     if (!mounted) return;
     await _pay(option);
+  }
+
+  Widget _tenderSection(BuildContext context, PaymentOption option, int total) {
+    final theme = Theme.of(context);
+    final remaining = total - _paidSoFar();
+    final amount = _currentAmount(total);
+    final tendered = _parseMoney(_tendered.text);
+    final needsMore = remaining > 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_parts.isNotEmpty) ...[
+          for (final (index, part) in _parts.indexed)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.check_circle_outline),
+              title: Text(
+                '${part.optionName ?? part.method.label} · '
+                '${formatMoney(ref, part.amountCents)}',
+              ),
+              subtitle: part.reference?.trim().isNotEmpty == true
+                  ? Text('Ref ${part.reference!.trim()}')
+                  : part.changeCents > 0
+                  ? Text('Change ${formatMoney(ref, part.changeCents)}')
+                  : null,
+              trailing: IconButton(
+                tooltip: 'Remove',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _parts.removeAt(index)),
+              ),
+            ),
+          Text(
+            needsMore
+                ? 'Still to pay: ${formatMoney(ref, remaining)}'
+                : 'Fully paid',
+            key: const Key('remainingToPay'),
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (needsMore) ...[
+          if (_splitting) ...[
+            TextField(
+              key: const Key('partAmountField'),
+              controller: _partAmount,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Amount paid by ${option.name}',
+                hintText: (remaining / 100).toStringAsFixed(2),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (option.method == PaymentMethod.cash)
+            TextField(
+              key: const Key('cashReceivedField'),
+              controller: _tendered,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Cash received (optional)',
+                helperText: tendered == null
+                    ? null
+                    : tendered < amount
+                    ? 'Less than ${formatMoney(ref, amount)}'
+                    : 'Change: ${formatMoney(ref, tendered - amount)}',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (_) => setState(() {}),
+            )
+          else ...[
+            if (option.hasUpiQr)
+              UpiQrCard(
+                upiId: option.upiId,
+                payeeName: ref.watch(appSettingsProvider).business.displayName,
+                amountCents: amount,
+                amountLabel: formatMoney(ref, amount),
+              ),
+            TextField(
+              key: const Key('paymentReferenceField'),
+              controller: _reference,
+              decoration: InputDecoration(
+                labelText: option.method == PaymentMethod.upi
+                    ? 'UPI reference / UTR (optional)'
+                    : 'Approval code or last 4 digits (optional)',
+                helperText: 'Helps match the bank statement later.',
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          if (_splitting)
+            FilledButton.tonalIcon(
+              key: const Key('addPartPaymentButton'),
+              onPressed: () => _addPart(option, total),
+              icon: const Icon(Icons.add),
+              label: Text(
+                'Add ${formatMoney(ref, amount)} by ${option.name}',
+              ),
+            )
+          else
+            TextButton.icon(
+              key: const Key('splitBillButton'),
+              onPressed: () => setState(() => _splitting = true),
+              icon: const Icon(Icons.call_split),
+              label: const Text('Split the bill between payment options'),
+            ),
+          if (_splitting && _parts.isEmpty)
+            TextButton(
+              onPressed: () => setState(() {
+                _splitting = false;
+                _partAmount.clear();
+              }),
+              child: const Text('Pay in one go'),
+            ),
+        ],
+      ],
+    );
   }
 
   @override
@@ -256,11 +460,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
+                  if (selectedOption != null && cart.isNotEmpty)
+                    _tenderSection(context, selectedOption, totals.totalCents),
+                  const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed:
                         cart.isEmpty ||
                             checkoutState.isSaving ||
-                            selectedOption == null
+                            selectedOption == null ||
+                            _payments(selectedOption, totals.totalCents) == null
                         ? null
                         : () => _pay(selectedOption),
                     icon: checkoutState.isSaving
@@ -277,7 +485,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     onPressed:
                         cart.isEmpty ||
                             checkoutState.isSaving ||
-                            selectedOption == null
+                            selectedOption == null ||
+                            _payments(selectedOption, totals.totalCents) == null
                         ? null
                         : () => _printReceipt(selectedOption),
                     icon: const Icon(Icons.print_outlined),

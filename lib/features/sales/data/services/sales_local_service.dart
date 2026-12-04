@@ -8,7 +8,9 @@ import '../../../../core/sync/sync_outbox.dart';
 import '../../../../core/tax/gst.dart';
 import '../../../checkout/data/document_numbers.dart';
 import '../../../checkout/domain/sale.dart';
+import '../../../checkout/domain/payment.dart';
 import '../../../checkout/domain/sale_item.dart';
+import '../../../checkout/domain/sale_payment.dart';
 import '../../domain/sales_period.dart';
 import '../models/sale_summary.dart';
 import '../../../../licensing/license_guard.dart';
@@ -72,7 +74,63 @@ class SalesLocalService {
       ORDER BY s.created_at DESC
       ''', arguments);
 
-    return rows.map(_fromMap).toList();
+    final splits = await _splitTotals(
+      db,
+      rows
+          .where((r) => r['payment_method'] == PaymentMethod.splitValue)
+          .map((r) => r.stringOf('id'))
+          .toList(),
+    );
+    return [for (final row in rows) _fromMap(row, splits[row['id']])];
+  }
+
+  /// Per-method amounts of split bills.
+  Future<Map<String, Map<PaymentMethod, int>>> _splitTotals(
+    DatabaseExecutor db,
+    List<String> saleIds,
+  ) async {
+    final result = <String, Map<PaymentMethod, int>>{};
+    for (var start = 0; start < saleIds.length; start += 500) {
+      final chunk = saleIds.skip(start).take(500).toList();
+      final rows = await db.rawQuery('''
+        SELECT sale_id, method, SUM(amount_cents) AS amount
+        FROM sale_payments
+        WHERE sale_id IN (${List.filled(chunk.length, '?').join(',')})
+        GROUP BY sale_id, method
+      ''', chunk);
+      for (final row in rows) {
+        final method = PaymentMethod.tryParse(row.stringOf('method'));
+        if (method == null) continue;
+        result.putIfAbsent(row.stringOf('sale_id'), () => {})[method] =
+            row.intOf('amount');
+      }
+    }
+    return result;
+  }
+
+  Future<List<SalePayment>> getSalePayments(String saleId) async {
+    final db = await database.database;
+    final rows = await db.query(
+      'sale_payments',
+      where: 'sale_id = ?',
+      whereArgs: [saleId],
+      orderBy: 'rowid',
+    );
+    return [
+      for (final row in rows)
+        SalePayment(
+          id: row.stringOf('id'),
+          saleId: saleId,
+          method:
+              PaymentMethod.tryParse(row.stringOf('method')) ??
+              PaymentMethod.digital,
+          amountCents: row.intOf('amount_cents'),
+          optionName: row.stringOrNull('option_name'),
+          reference: row.stringOrNull('reference'),
+          tenderedCents: row.intOrNull('tendered_cents'),
+          changeCents: row.intOf('change_cents'),
+        ),
+    ];
   }
 
   Future<SaleSummary?> getSaleById(String saleId) async {
@@ -82,7 +140,14 @@ class SalesLocalService {
       saleId,
     ]);
 
-    return rows.isEmpty ? null : _fromMap(rows.first);
+    if (rows.isEmpty) return null;
+    final splits = await _splitTotals(db, [saleId]);
+    return _fromMap(
+      rows.first,
+      rows.first['payment_method'] == PaymentMethod.splitValue
+          ? splits[saleId]
+          : null,
+    );
   }
 
   Future<List<SaleItem>> getSaleItems(String saleId) async {
@@ -301,6 +366,11 @@ class SalesLocalService {
       'refund_tax_cents': refundTax,
       'created_at': now,
       'credit_note_number': ?creditNote,
+      // Refunds go back the way the bill was paid; split bills in cash.
+      'refund_method': switch (sale['payment_method']) {
+        final String m when PaymentMethod.tryParse(m) != null => m,
+        _ => PaymentMethod.cash.name,
+      },
     });
 
     final returnItemIds = <String>[];
@@ -392,7 +462,10 @@ class SalesLocalService {
     }
   }
 
-  SaleSummary _fromMap(Map<String, Object?> map) {
+  SaleSummary _fromMap(
+    Map<String, Object?> map, [
+    Map<PaymentMethod, int>? splitTotals,
+  ]) {
     return SaleSummary(
       id: map.stringOf('id'),
       invoiceNumber: map.stringOf('invoice_number'),
@@ -409,6 +482,7 @@ class SalesLocalService {
       customerName: map.stringOrNull('customer_name'),
       sellerName: map.stringOrNull('seller_name'),
       gst: saleGstFromRow(map),
+      splitTotals: splitTotals ?? const {},
     );
   }
 }

@@ -1,3 +1,4 @@
+import '../../../checkout/domain/payment.dart';
 import 'package:billing_guru/core/currency/currency_formatter.dart';
 import 'package:billing_guru/core/currency/currency.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +25,9 @@ String formatFullReportDate(DateTime date) {
 String formatPaymentMethod(String paymentMethod) {
   if (paymentMethod.trim().isEmpty) {
     return 'Unknown';
+  }
+  if (PaymentMethod.tryParse(paymentMethod) case final method?) {
+    return method.label;
   }
 
   return paymentMethod

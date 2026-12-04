@@ -19,6 +19,9 @@ class AppFeatures {
   static const expenses = 'expensesEnabled';
   static const settings = 'settingsEnabled';
 
+  /// Day close and payment reconciliation.
+  static const payments = 'paymentsEnabled';
+
   /// When false the PoS screen shows Print instead of Checkout.
   static const checkout = 'checkoutEnabled';
 
@@ -34,6 +37,7 @@ class AppFeatures {
     expenses,
     settings,
     checkout,
+    payments,
   ];
 
   final Map<String, bool> flags;
@@ -51,6 +55,7 @@ class AppFeatures {
   bool get expensesEnabled => isEnabled(expenses);
   bool get settingsEnabled => isEnabled(settings);
   bool get checkoutEnabled => isEnabled(checkout);
+  bool get paymentsEnabled => isEnabled(payments);
 
   AppFeatures withFlag(String key, bool value) =>
       AppFeatures({...flags, key: value});

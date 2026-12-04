@@ -1,5 +1,6 @@
 import 'payment.dart';
 import 'sale_item.dart';
+import 'sale_payment.dart';
 
 /// Kind of GST document a sale was issued as.
 enum GstDocumentType {
@@ -66,6 +67,7 @@ class Sale {
     this.customerName,
     this.userId,
     this.gst,
+    this.payments = const [],
   });
 
   final String id;
@@ -91,4 +93,10 @@ class Sale {
   final String? userId;
 
   final SaleGst? gst;
+
+  /// Tenders; empty on sales made before split payments existed (then
+  /// [paymentMethod] paid the whole bill).
+  final List<SalePayment> payments;
+
+  bool get isSplit => payments.length > 1;
 }

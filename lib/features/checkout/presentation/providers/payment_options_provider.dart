@@ -38,18 +38,32 @@ class PaymentOptionsNotifier extends Notifier<List<PaymentOption>> {
     await prefs.setString(_preferenceKey, PaymentOption.encodeList(options));
   }
 
-  Future<void> add(String name, PaymentMethod method) {
+  Future<void> add(String name, PaymentMethod method, {String upiId = ''}) {
     return _save([
       ...state,
-      PaymentOption(id: _uuid.v4(), name: name.trim(), method: method),
+      PaymentOption(
+        id: _uuid.v4(),
+        name: name.trim(),
+        method: method,
+        upiId: method == PaymentMethod.upi ? upiId.trim() : '',
+      ),
     ]);
   }
 
-  Future<void> update(String id, String name, PaymentMethod method) {
+  Future<void> update(
+    String id,
+    String name,
+    PaymentMethod method, {
+    String upiId = '',
+  }) {
     return _save([
       for (final option in state)
         option.id == id
-            ? option.copyWith(name: name.trim(), method: method)
+            ? option.copyWith(
+                name: name.trim(),
+                method: method,
+                upiId: method == PaymentMethod.upi ? upiId.trim() : '',
+              )
             : option,
     ]);
   }

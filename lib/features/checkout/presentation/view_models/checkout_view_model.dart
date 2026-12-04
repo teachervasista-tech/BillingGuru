@@ -19,6 +19,7 @@ import '../../domain/invoice_sequence.dart';
 import '../../domain/payment.dart';
 import '../../domain/sale.dart';
 import '../../domain/sale_item.dart';
+import '../../domain/sale_payment.dart';
 
 final checkoutRepositoryProvider = Provider<CheckoutRepository>((ref) {
   return CheckoutRepository(database: ref.watch(appDatabaseProvider));
@@ -90,15 +91,16 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
   /// and returns the same sale on later calls.
   Future<Sale> recordSale(
     List<CartItem> cart,
-    PaymentMethod paymentMethod,
-  ) async {
+    PaymentMethod paymentMethod, {
+    List<PaymentEntry>? payments,
+  }) async {
     final signature = _cartSignature(cart);
     final existing = _recordedSale;
     if (existing != null && _recordedCartSignature == signature) {
       return existing;
     }
 
-    final sale = await buildSale(cart, paymentMethod);
+    final sale = await buildSale(cart, paymentMethod, payments: payments);
     await ref.read(checkoutRepositoryProvider).saveSale(sale);
     _recordedSale = sale;
     _recordedCartSignature = signature;
@@ -139,20 +141,32 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
     );
   }
 
-  Future<void> completeSale(WidgetRef ref, PaymentMethod paymentMethod) async {
+  Future<void> completeSale(
+    WidgetRef ref,
+    PaymentMethod paymentMethod, {
+    List<PaymentEntry>? payments,
+  }) async {
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) {
       state = state.copyWith(errorMessage: 'The cart is empty.');
       return;
     }
 
-    await _completeSale(ref: ref, cart: cart, paymentMethod: paymentMethod);
+    await _completeSale(
+      ref: ref,
+      cart: cart,
+      paymentMethod: paymentMethod,
+      payments: payments,
+    );
   }
 
+  /// [payments] must add up to the bill total; without them the whole bill
+  /// is paid by [paymentMethod].
   Future<Sale> buildSale(
     List<CartItem> cart,
-    PaymentMethod paymentMethod,
-  ) async {
+    PaymentMethod paymentMethod, {
+    List<PaymentEntry>? payments,
+  }) async {
     final now = DateTime.now();
     final gstSettings = ref.read(appSettingsProvider).gst;
     final repository = ref.read(checkoutRepositoryProvider);
@@ -172,6 +186,29 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
       buyerGstin: buyerGstin,
     );
     final gstLines = totals.gst?.lines;
+
+    final entries =
+        payments ??
+        [PaymentEntry(method: paymentMethod, amountCents: totals.totalCents)];
+    final paid = entries.fold<int>(0, (sum, e) => sum + e.amountCents);
+    if (paid != totals.totalCents) {
+      throw StateError('The payments do not add up to the bill total.');
+    }
+    final salePayments = [
+      for (final entry in entries)
+        SalePayment(
+          id: _uuid.v4(),
+          saleId: saleId,
+          method: entry.method,
+          amountCents: entry.amountCents,
+          optionName: entry.optionName,
+          reference: (entry.reference?.trim().isEmpty ?? true)
+              ? null
+              : entry.reference!.trim(),
+          tenderedCents: entry.tenderedCents,
+          changeCents: entry.changeCents,
+        ),
+    ];
 
     final saleItems = [
       for (final (index, cartItem) in cart.indexed)
@@ -206,7 +243,8 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
       discountCents: 0,
       taxCents: totals.taxCents,
       totalCents: totals.totalCents,
-      paymentMethod: paymentMethod,
+      paymentMethod: entries.length == 1 ? entries.single.method : paymentMethod,
+      payments: salePayments,
       createdAt: now,
       syncStatus: 'pending',
       customerId: customer?.id,
@@ -237,11 +275,12 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
     required WidgetRef ref,
     required List<CartItem> cart,
     required PaymentMethod paymentMethod,
+    List<PaymentEntry>? payments,
   }) async {
     state = state.copyWith(isSaving: true, clearError: true);
 
     try {
-      final sale = await recordSale(cart, paymentMethod);
+      final sale = await recordSale(cart, paymentMethod, payments: payments);
 
       ref.read(cartProvider.notifier).clear();
 

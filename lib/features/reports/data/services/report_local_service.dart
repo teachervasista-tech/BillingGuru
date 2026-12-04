@@ -154,16 +154,29 @@ class ReportLocalService {
     final rows = await db.rawQuery(
       '''
       SELECT
-        payment_method,
-        COALESCE(SUM(total_cents), 0) AS total_cents,
-        COUNT(*) AS transaction_count
-      FROM effective_sales
-      WHERE created_at >= ?
-        AND created_at < ?
-      GROUP BY payment_method
+        method AS payment_method,
+        COALESCE(SUM(amount), 0) AS total_cents,
+        SUM(bills) AS transaction_count
+      FROM (
+        -- Each tender of a bill; refunds go back by their refund method.
+        SELECT method, amount_cents AS amount, 1 AS bills
+        FROM payment_lines
+        WHERE status != 'voided' AND created_at >= ? AND created_at < ?
+        UNION ALL
+        SELECT COALESCE(r.refund_method, s.payment_method), -r.refund_cents, 0
+        FROM sale_returns r
+        INNER JOIN sales s ON s.id = r.sale_id
+        WHERE s.status != 'voided' AND s.created_at >= ? AND s.created_at < ?
+      )
+      GROUP BY method
       ORDER BY total_cents DESC
       ''',
-      [from.toIso8601String(), to.toIso8601String()],
+      [
+        from.toIso8601String(),
+        to.toIso8601String(),
+        from.toIso8601String(),
+        to.toIso8601String(),
+      ],
     );
 
     return rows.map((row) {

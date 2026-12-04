@@ -6,14 +6,14 @@ in phases. Each phase is added here when it lands.
 | Phase | Area | Status |
 |-------|------|--------|
 | 1 | GST-compliant billing | Done |
-| 2 | UPI and card payments, split bills, day close, reconciliation | Planned |
+| 2 | UPI and card payments, split bills, day close, reconciliation | Done |
 | 3 | Orders, kitchen tickets (KOT) and kitchen display (Restaurant module) | Planned |
 | 4 | Recipes, ingredient stock and food cost (Restaurant module) | Planned |
 | 5 | Zomato and Swiggy orders (manual first, then a connector) | Planned |
 
 ## Before you upgrade
 
-- **Database update (v10).** It runs by itself the first time 4.0.0 starts.
+- **Database update (v10 and v11).** It runs by itself the first time 4.0.0 starts.
   Make a backup first (Settings → Data → Back up now). A 4.0.0 backup cannot
   be restored into 3.x.
 - **Update the PC and the phones together.**
@@ -84,7 +84,68 @@ Composition shops file CMP-08 instead, so they do not get this export.
 **Phones.** Paired phones get the PC's GST settings at every sync, so their
 bills follow the same rules. Change the settings on the PC only.
 
+### UPI and card payments, split bills
+
+- **Pay by UPI.** A new payment option, *Pay by UPI*, is added. In
+  **Settings → Payment options**, give a UPI option your shop's **UPI ID**
+  (for example `shopname@okhdfcbank`). At checkout the screen then shows a
+  **UPI QR code with the bill amount filled in**. The customer scans it with
+  any UPI app, and you tap the payment button when the money arrives. There is
+  no payment gateway, so the app does not see the payment itself.
+- **Reference.** For UPI and card you can type the UTR, the last 4 digits of
+  the card or the approval code. It prints on the bill and helps match the
+  payment later.
+- **Cash received and change.** For cash, type what the customer gave; the
+  change is shown and printed.
+- **Split a bill.** Tap **Split bill**, enter an amount, choose how that part
+  is paid and tap **Add part**. Repeat until nothing is left to pay. The bill
+  prints each payment. Sales history and reports show such bills as *Split*
+  and count each part under its own method.
+- **Refunds** are counted under the bill's payment method; for split bills,
+  under cash.
+
+### Day close
+
+The new **Payments** screen (in the menu; switch it off in Settings →
+Modules if you do not need it) has a **Day close** tab:
+
+- What this till took since it was last closed, per payment method, with
+  refunds and the number of bills and voids.
+- Type the **opening cash** (float) and the **cash counted** in the drawer.
+  The expected cash and whether the drawer is over or short are shown.
+- **Close day and print** saves the count, starts a new session and prints a
+  Z report. Past closes are listed and can be printed again.
+- Each phone closes its own cash. On the PC, **Include paired phones** shows
+  every till together (view only). Phones' closes are sent to the PC.
+
+### Reconciliation
+
+The **Reconciliation** tab (for users who can see reports) checks card and
+UPI payments taken in the app against what reached the bank:
+
+1. **Import statement**: a CSV or Excel (`.xlsx`) file from your bank, UPI
+   app (PhonePe, Paytm, …) or card machine provider. The app finds the
+   header row and guesses the date, credit/amount, reference and
+   description columns; correct them if needed and check the preview. Only
+   money in is imported. Importing the same statement again adds nothing.
+2. The app then **matches** automatically:
+   - by the **reference** (UTR, RRN, approval code) and amount,
+   - then by the **same amount at about the same time** (within 3 hours, or
+     the same day when the statement has no times), when there is exactly
+     one candidate,
+   - then a **card settlement** paid as one total for a day's card payments
+     (up to 3 days later).
+3. What is left is listed on both sides: **statement lines** without a bill
+   (tap one to pick the bills it pays for; any difference, such as fees, is
+   shown) and **payments not on a statement**. Matches can be undone from a
+   line's menu.
+
+The summary shows, per method, how much was taken and how much was found on
+statements.
+
 ## Not included
 
 - E-invoicing (IRN / e-invoice QR) and e-way bills.
 - Discounts on GST bills (the app has no bill discount yet).
+- UPI or card payment gateways: payments are confirmed by the cashier and
+  checked later against statements.

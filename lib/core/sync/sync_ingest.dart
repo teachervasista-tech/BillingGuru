@@ -186,7 +186,9 @@ class SyncIngestService {
       ..removeWhere((key, _) => SyncWhitelist.ignoredColumns.contains(key));
     final id = values['id'] as String;
 
-    if (row.table == 'sales') values['device_id'] = deviceId;
+    if (row.table == 'sales' || row.table == 'shifts') {
+      values['device_id'] = deviceId;
+    }
     if (row.table == 'products') {
       values['category'] = await ProductCategoryService.ensure(
         txn,

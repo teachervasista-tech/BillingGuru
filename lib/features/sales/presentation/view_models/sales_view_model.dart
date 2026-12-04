@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/database/database_provider.dart';
 import '../../../checkout/domain/payment.dart';
 import '../../../checkout/domain/sale_item.dart';
+import '../../../checkout/domain/sale_payment.dart';
 import '../../domain/sales_period.dart';
 import '../../data/models/sale_summary.dart';
 import '../../data/repositories/sales_repository.dart';
@@ -25,6 +26,11 @@ final saleItemsProvider = FutureProvider.family<List<SaleItem>, String>((
 ) {
   return ref.read(salesRepositoryProvider).getSaleItems(saleId);
 });
+
+final salePaymentsProvider =
+    FutureProvider.family<List<SalePayment>, String>((ref, saleId) {
+      return ref.read(salesRepositoryProvider).getSalePayments(saleId);
+    });
 
 final salesViewModelProvider =
     AsyncNotifierProvider<SalesViewModel, SalesState>(SalesViewModel.new);
@@ -56,10 +62,14 @@ class SalesState {
   Map<PaymentMethod, int> get totalsByPayment {
     final totals = {for (final method in PaymentMethod.values) method: 0};
     for (final sale in sales) {
-      final method = PaymentMethod.values.firstWhere(
-        (m) => m.name == sale.paymentMethod,
-        orElse: () => PaymentMethod.cash,
-      );
+      if (sale.splitTotals.isNotEmpty) {
+        for (final entry in sale.splitTotals.entries) {
+          totals[entry.key] = totals[entry.key]! + entry.value;
+        }
+        continue;
+      }
+      final method =
+          PaymentMethod.tryParse(sale.paymentMethod) ?? PaymentMethod.cash;
       totals[method] = totals[method]! + sale.totalCents;
     }
     return totals;

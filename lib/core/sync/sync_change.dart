@@ -134,12 +134,14 @@ abstract final class SyncWhitelist {
   static const rowTables = {
     'sales',
     'sale_items',
+    'sale_payments',
     'stock_movements',
     'sale_returns',
     'sale_return_items',
     'customers',
     'expenses',
     'products',
+    'shifts',
   };
 
   static const upsertTables = {'products', 'customers'};

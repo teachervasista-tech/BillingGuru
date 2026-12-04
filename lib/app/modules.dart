@@ -11,6 +11,7 @@ import '../features/expenses/presentation/screens/expenses_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
 import '../features/inventory/presentation/screens/inventory_screen.dart';
 import '../features/products/presentation/screens/products_screen.dart';
+import '../features/reconciliation/presentation/payments_screen.dart';
 import '../features/sales/presentation/screens/sales_history_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 
@@ -140,6 +141,16 @@ final List<AppModule> appModules = [
     icon: const Icon(Icons.receipt_long_outlined),
     selectedIcon: const Icon(Icons.receipt_long),
     builder: (_, _) => const SalesHistoryScreen(),
+  ),
+  AppModule(
+    id: 'payments',
+    label: 'Payments',
+    route: '/payments',
+    featureKey: AppFeatures.payments,
+    permission: Permission.operate,
+    icon: const Icon(Icons.account_balance_outlined),
+    selectedIcon: const Icon(Icons.account_balance),
+    builder: (_, _) => const PaymentsScreen(),
   ),
   AppModule(
     id: 'expenses',

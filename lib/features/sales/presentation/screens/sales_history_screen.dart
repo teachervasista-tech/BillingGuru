@@ -233,9 +233,6 @@ class _SalesHistoryScreenState extends ConsumerState<SalesHistoryScreen> {
 
 /// Spreadsheet rows for [state]'s sales: one row per sale, then totals.
 List<List<Object?>> salesCsvRows(SalesState state) {
-  String paymentLabel(String name) => PaymentMethod.values
-      .firstWhere((m) => m.name == name, orElse: () => PaymentMethod.cash)
-      .label;
   final dateFormat = DateFormat('yyyy-MM-dd HH:mm');
   return [
     [
@@ -257,7 +254,7 @@ List<List<Object?>> salesCsvRows(SalesState state) {
         sale.invoiceNumber,
         dateFormat.format(sale.createdAt.toLocal()),
         sale.status.label,
-        paymentLabel(sale.paymentMethod),
+        sale.paymentLabel,
         sale.customerName ?? '',
         sale.sellerName ?? '',
         CsvExport.amount(sale.subtotalCents),
@@ -305,6 +302,7 @@ class SalesTotalsStrip extends ConsumerWidget {
   static const _paymentIcons = {
     PaymentMethod.cash: Icons.payments_outlined,
     PaymentMethod.card: Icons.credit_card,
+    PaymentMethod.upi: Icons.qr_code_scanner,
     PaymentMethod.digital: Icons.qr_code_2,
   };
 
@@ -356,12 +354,16 @@ class SalesTotalsStrip extends ConsumerWidget {
           const SizedBox(height: 6),
           tileRow([
             for (final entry in state.totalsByPayment.entries)
-              SummaryTile(
-                key: Key('salesTotal-${entry.key.name}'),
-                label: entry.key.label,
-                value: money(entry.value),
-                icon: _paymentIcons[entry.key]!,
-              ),
+              // Cash and card always; UPI and other digital once used.
+              if (entry.value != 0 ||
+                  entry.key == PaymentMethod.cash ||
+                  entry.key == PaymentMethod.card)
+                SummaryTile(
+                  key: Key('salesTotal-${entry.key.name}'),
+                  label: entry.key.label,
+                  value: money(entry.value),
+                  icon: _paymentIcons[entry.key] ?? Icons.payments_outlined,
+                ),
           ]),
         ],
       ],
@@ -376,6 +378,7 @@ Future<void> reprintSaleReceipt(
   SaleSummary sale,
 ) async {
   final items = await ref.read(saleItemsProvider(sale.id).future);
+  final payments = await ref.read(salePaymentsProvider(sale.id).future);
   final currency = ref.read(currencyProvider);
   final template = ref.read(receiptTemplateProvider);
   final details = await ref.read(receiptBusinessDetailsProvider.future);
@@ -385,7 +388,7 @@ Future<void> reprintSaleReceipt(
   await showReceiptPrintDialog(
     context,
     paperSize: ref.read(receiptPaperSizeProvider),
-    sale: sale.toSale(items),
+    sale: sale.toSale(items, payments: payments),
     currency: currency,
     template: template,
     businessDetails: details,
@@ -660,7 +663,9 @@ class SaleDetailsDialog extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: 12),
-              Text('Payment: ${sale.paymentMethod}'),
+              Text('Payment: ${sale.paymentLabel}'),
+              for (final entry in sale.splitTotals.entries)
+                Text('  ${entry.key.label}: ${money(entry.value)}'),
               if (sale.customerName != null)
                 Text('Customer: ${sale.customerName}'),
               if (sale.sellerName != null) Text('Sold by: ${sale.sellerName}'),

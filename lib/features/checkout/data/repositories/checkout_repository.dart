@@ -5,6 +5,7 @@ import '../../../../core/sync/sync_change.dart';
 import '../../../../core/sync/sync_outbox.dart';
 import '../../../../core/tax/gst.dart';
 import '../../domain/invoice_sequence.dart';
+import '../../domain/payment.dart';
 import '../document_numbers.dart';
 import '../../domain/sale.dart';
 import '../../../../licensing/license_guard.dart';
@@ -80,7 +81,9 @@ class CheckoutRepository {
         'discount_cents': sale.discountCents,
         'tax_cents': sale.taxCents,
         'total_cents': sale.totalCents,
-        'payment_method': sale.paymentMethod.name,
+        'payment_method': sale.isSplit
+            ? PaymentMethod.splitValue
+            : sale.paymentMethod.name,
         'created_at': sale.createdAt.toIso8601String(),
         'sync_status': sale.syncStatus,
         'customer_id': sale.customerId,
@@ -136,6 +139,21 @@ class CheckoutRepository {
         }, conflictAlgorithm: ConflictAlgorithm.abort);
       }
 
+      final createdAt = sale.createdAt.toIso8601String();
+      for (final payment in sale.payments) {
+        await transaction.insert('sale_payments', {
+          'id': payment.id,
+          'sale_id': sale.id,
+          'method': payment.method.name,
+          'option_name': payment.optionName,
+          'amount_cents': payment.amountCents,
+          'reference': payment.reference,
+          'tendered_cents': payment.tenderedCents,
+          'change_cents': payment.changeCents,
+          'created_at': createdAt,
+        }, conflictAlgorithm: ConflictAlgorithm.abort);
+      }
+
       if (SyncOutbox.enabled) await _recordSale(transaction, sale);
     });
   }
@@ -156,6 +174,8 @@ class CheckoutRepository {
         await SyncOutbox.rowOf(txn, 'sales', sale.id),
         for (final item in sale.items)
           await SyncOutbox.rowOf(txn, 'sale_items', item.id),
+        for (final payment in sale.payments)
+          await SyncOutbox.rowOf(txn, 'sale_payments', payment.id),
         for (final item in sale.items)
           await SyncOutbox.rowOf(
             txn,

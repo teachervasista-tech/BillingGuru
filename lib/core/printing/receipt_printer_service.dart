@@ -2,7 +2,6 @@ import 'package:billing_guru/core/currency/currency.dart';
 import 'package:intl/intl.dart';
 
 import 'receipt_paper_size.dart';
-import '../../features/checkout/domain/payment.dart';
 import '../../features/checkout/domain/sale.dart';
 import '../tax/gst.dart';
 import 'receipt_template.dart';
@@ -262,7 +261,7 @@ class ReceiptFormatter {
       receipt.writeln(rule);
       receipt.writeln(row('TOTAL (${currency.code})', amount(sale.totalCents)));
       receipt.writeln(rule);
-      receipt.writeln(row('Payment', _paymentLabel(sale.paymentMethod)));
+      _writePayments(receipt, sale, row: row, amount: amount);
 
       if (template == ReceiptTemplate.detailed) {
         receipt.writeln();
@@ -344,7 +343,7 @@ class ReceiptFormatter {
     receipt.writeln(rule);
     receipt.writeln(row('TOTAL (${currency.code})', amount(sale.totalCents)));
     receipt.writeln(rule);
-    receipt.writeln(row('Payment', _paymentLabel(sale.paymentMethod)));
+    _writePayments(receipt, sale, row: row, amount: amount);
 
     if (isInvoice && !compact && summary.isNotEmpty) {
       receipt.writeln();
@@ -390,11 +389,31 @@ class ReceiptFormatter {
     }
   }
 
-  static String _paymentLabel(PaymentMethod paymentMethod) {
-    return switch (paymentMethod) {
-      PaymentMethod.cash => 'Cash',
-      PaymentMethod.card => 'Card',
-      PaymentMethod.digital => 'Digital',
-    };
+  /// One line per tender; cash shows what was handed over and the change.
+  static void _writePayments(
+    StringBuffer receipt,
+    Sale sale, {
+    required String Function(String, String) row,
+    required String Function(int) amount,
+  }) {
+    if (sale.payments.isEmpty) {
+      receipt.writeln(row('Payment', sale.paymentMethod.label));
+      return;
+    }
+    final single = sale.payments.length == 1;
+    for (final payment in sale.payments) {
+      final ref = payment.reference?.trim() ?? '';
+      receipt.writeln(
+        single
+            ? row('Payment', payment.method.label)
+            : row(payment.method.label, amount(payment.amountCents)),
+      );
+      if (ref.isNotEmpty) receipt.writeln(row('  Ref', ref));
+      final tendered = payment.tenderedCents;
+      if (tendered != null && tendered > 0) {
+        receipt.writeln(row('  Cash received', amount(tendered)));
+        receipt.writeln(row('  Change', amount(payment.changeCents)));
+      }
+    }
   }
 }

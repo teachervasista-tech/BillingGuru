@@ -1,4 +1,5 @@
 import '../../../checkout/domain/sale_item.dart';
+import '../../../checkout/domain/sale_payment.dart';
 import '../../domain/sales_period.dart';
 import '../models/sale_summary.dart';
 import '../services/sales_local_service.dart';
@@ -35,5 +36,9 @@ class SalesRepository {
 
   Future<List<SaleItem>> getSaleItems(String saleId) {
     return localService.getSaleItems(saleId);
+  }
+
+  Future<List<SalePayment>> getSalePayments(String saleId) {
+    return localService.getSalePayments(saleId);
   }
 }

@@ -18,6 +18,7 @@ final Map<int, Migration> appMigrations = {
   8: _v8UserProfile,
   9: _v9Sync,
   10: _v10Gst,
+  11: _v11Payments,
 };
 
 /// Tables the PC sends down to paired phones. Each carries a `sync_rev`
@@ -629,6 +630,110 @@ Future<void> _v10Gst(DatabaseExecutor db) async {
     ON sale_returns (credit_note_number)
     WHERE credit_note_number IS NOT NULL
   ''');
+}
+
+// v10 -> v11: payments. A sale can be paid with several tenders
+// (`sale_payments`); `payment_lines` also covers older sales that have none.
+// Till sessions (`shifts`) record day close; imported bank/UPI/card
+// statements (`settlement_*`) are matched to payments (`payment_matches`).
+Future<void> _v11Payments(DatabaseExecutor db) async {
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS sale_payments (
+      id TEXT PRIMARY KEY,
+      sale_id TEXT NOT NULL,
+      method TEXT NOT NULL,
+      option_name TEXT,
+      amount_cents INTEGER NOT NULL,
+      reference TEXT,
+      tendered_cents INTEGER,
+      change_cents INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (sale_id) REFERENCES sales (id) ON DELETE CASCADE
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_sale_payments_sale ON sale_payments (sale_id)',
+  );
+
+  await db.execute('DROP VIEW IF EXISTS payment_lines');
+  await db.execute('''
+    CREATE VIEW payment_lines AS
+    SELECT sp.id, sp.sale_id, sp.method, sp.option_name, sp.amount_cents,
+           sp.reference, sp.tendered_cents, sp.change_cents,
+           s.created_at, s.device_id, s.status, s.invoice_number
+    FROM sale_payments sp
+    INNER JOIN sales s ON s.id = sp.sale_id
+    UNION ALL
+    SELECT 'pay-' || s.id, s.id, s.payment_method, NULL, s.total_cents,
+           NULL, NULL, 0, s.created_at, s.device_id, s.status,
+           s.invoice_number
+    FROM sales s
+    WHERE NOT EXISTS (SELECT 1 FROM sale_payments sp WHERE sp.sale_id = s.id)
+  ''');
+
+  await addColumnIfMissing(db, 'sale_returns', 'refund_method', 'TEXT');
+
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS shifts (
+      id TEXT PRIMARY KEY,
+      device_id TEXT,
+      user_id TEXT,
+      opened_at TEXT NOT NULL,
+      closed_at TEXT NOT NULL,
+      opening_cash_cents INTEGER NOT NULL DEFAULT 0,
+      counted_cash_cents INTEGER NOT NULL DEFAULT 0,
+      expected_cash_cents INTEGER NOT NULL DEFAULT 0,
+      variance_cents INTEGER NOT NULL DEFAULT 0,
+      totals_json TEXT NOT NULL,
+      notes TEXT
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_shifts_closed ON shifts (closed_at)',
+  );
+
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS settlement_batches (
+      id TEXT PRIMARY KEY,
+      source TEXT NOT NULL,
+      method TEXT NOT NULL,
+      file_name TEXT,
+      imported_at TEXT NOT NULL
+    )
+  ''');
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS settlement_lines (
+      id TEXT PRIMARY KEY,
+      batch_id TEXT NOT NULL,
+      method TEXT NOT NULL,
+      txn_at TEXT NOT NULL,
+      has_time INTEGER NOT NULL DEFAULT 0,
+      amount_cents INTEGER NOT NULL,
+      reference TEXT,
+      description TEXT,
+      fingerprint TEXT NOT NULL UNIQUE,
+      FOREIGN KEY (batch_id) REFERENCES settlement_batches (id)
+        ON DELETE CASCADE
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_settlement_lines_at '
+    'ON settlement_lines (txn_at)',
+  );
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS payment_matches (
+      payment_id TEXT PRIMARY KEY,
+      line_id TEXT NOT NULL,
+      match_type TEXT NOT NULL,
+      matched_at TEXT NOT NULL,
+      FOREIGN KEY (line_id) REFERENCES settlement_lines (id)
+        ON DELETE CASCADE
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_payment_matches_line '
+    'ON payment_matches (line_id)',
+  );
 }
 
 /// Part of v7: the installer account that sets the system up.

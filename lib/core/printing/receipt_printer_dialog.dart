@@ -49,6 +49,26 @@ Future<bool> showReceiptPrintDialog(
   ).then((printed) => printed ?? false);
 }
 
+/// Prints plain text (e.g. a day-close report) on the receipt printer.
+Future<bool> showTextPrintDialog(
+  BuildContext context, {
+  required String title,
+  required String text,
+  ReceiptPaperSize paperSize = ReceiptPaperSize.threeInch,
+  PrinterLoader printerLoader = _listSystemPrinters,
+}) {
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => _ReceiptPrintDialog(
+      title: title,
+      receipt: text,
+      logo: null,
+      paperSize: paperSize,
+      printerLoader: printerLoader,
+    ),
+  ).then((printed) => printed ?? false);
+}
+
 class _ReceiptPrintDialog extends StatefulWidget {
   const _ReceiptPrintDialog({
     required this.title,

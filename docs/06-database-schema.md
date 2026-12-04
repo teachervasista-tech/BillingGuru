@@ -562,6 +562,23 @@ On a GST sale:
 GST settings live in `app_settings` under keys starting with `gst.`. The PC
 sends them to paired phones with every catalog pull.
 
+## Schema v11: payments and reconciliation (4.0.0)
+
+Added by `_v11Payments`.
+
+| Table / view | Purpose |
+|--------------|---------|
+| `sale_payments` | One row per tender: `sale_id`, `method` (`cash` / `card` / `upi` / `digital`), `option_name`, `amount_cents`, `reference` (UTR, last 4, approval code), `tendered_cents`, `change_cents`, `created_at`. Synced up with the sale. |
+| `payment_lines` (view) | `sale_payments` joined to `sales`, plus one line `pay-<sale id>` for every sale without payment rows (sales before v11). Reports, day close and reconciliation read this view. |
+| `sale_returns.refund_method` | Method the refund was paid with (the bill's method; cash for split bills). NULL on older returns, read as `sales.payment_method`. |
+| `shifts` | Day closes: `device_id` (NULL = this device), `user_id`, `opened_at`, `closed_at`, opening / counted / expected cash, `variance_cents`, `totals_json` (per method), `notes`. Synced up. |
+| `settlement_batches` | One imported statement file: `source` (`upi` / `card` / `bank`), `file_name`, `imported_at`. Local only. |
+| `settlement_lines` | A credit on a statement: `txn_at`, `has_time`, `amount_cents`, `reference`, `description`, `fingerprint` (unique, so a statement imported twice adds nothing). Local only. |
+| `payment_matches` | `payment_id` (a `payment_lines.id`, primary key) → `line_id`, `match_type` (`reference` / `amount` / `batch` / `manual`). Local only. |
+
+`sales.payment_method` stays the bill's summary: the single method, or
+`split` when it was paid more than one way.
+
 ## Migration Strategy
 
 Database versions managed in initialization:

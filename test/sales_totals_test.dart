@@ -36,6 +36,7 @@ void main() {
     expect(state.totalsByPayment, {
       PaymentMethod.cash: 1400,
       PaymentMethod.card: 2500,
+      PaymentMethod.upi: 0,
       PaymentMethod.digital: 700,
     });
     expect(state.grossTotalCents, 4600);

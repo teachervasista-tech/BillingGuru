@@ -263,6 +263,7 @@ class _PaymentOptionsTab extends ConsumerWidget {
     PaymentOption? existing,
   ]) async {
     final nameController = TextEditingController(text: existing?.name ?? '');
+    final upiController = TextEditingController(text: existing?.upiId ?? '');
     var method = existing?.method ?? PaymentMethod.digital;
     final formKey = GlobalKey<FormState>();
 
@@ -292,17 +293,31 @@ class _PaymentOptionsTab extends ConsumerWidget {
                   decoration: const InputDecoration(labelText: 'Recorded as'),
                   items: [
                     for (final value in PaymentMethod.values)
-                      DropdownMenuItem(
-                        value: value,
-                        child: Text(
-                          '${value.name[0].toUpperCase()}${value.name.substring(1)}',
-                        ),
-                      ),
+                      DropdownMenuItem(value: value, child: Text(value.label)),
                   ],
                   onChanged: (value) {
                     if (value != null) setState(() => method = value);
                   },
                 ),
+                if (method == PaymentMethod.upi) ...[
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('upiIdField'),
+                    controller: upiController,
+                    decoration: const InputDecoration(
+                      labelText: 'UPI ID for the QR code (optional)',
+                      hintText: 'shopname@okhdfcbank',
+                      helperText:
+                          'Checkout shows a QR code with the bill amount.',
+                    ),
+                    validator: (value) {
+                      final text = value?.trim() ?? '';
+                      return text.isEmpty || PaymentOption.isValidUpiId(text)
+                          ? null
+                          : 'Enter a UPI ID like name@bank';
+                    },
+                  ),
+                ],
               ],
             ),
           ),
@@ -325,19 +340,20 @@ class _PaymentOptionsTab extends ConsumerWidget {
     );
 
     final name = nameController.text;
+    final upiId = upiController.text;
     // The dialog's exit animation still renders the field after the future
-    // completes, so dispose the controller once it has finished.
-    Future<void>.delayed(
-      const Duration(milliseconds: 500),
-      nameController.dispose,
-    );
+    // completes, so dispose the controllers once it has finished.
+    Future<void>.delayed(const Duration(milliseconds: 500), () {
+      nameController.dispose();
+      upiController.dispose();
+    });
     if (saved != true) return;
 
     final notifier = ref.read(paymentOptionsProvider.notifier);
     if (existing == null) {
-      await notifier.add(name, method);
+      await notifier.add(name, method, upiId: upiId);
     } else {
-      await notifier.update(existing.id, name, method);
+      await notifier.update(existing.id, name, method, upiId: upiId);
     }
 
     if (!context.mounted) return;
@@ -398,7 +414,11 @@ class _PaymentOptionsTab extends ConsumerWidget {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(option.name),
-                    subtitle: Text('Recorded as ${option.method.name}'),
+                    subtitle: Text(
+                      option.hasUpiQr
+                          ? 'Recorded as ${option.method.label} · QR to ${option.upiId}'
+                          : 'Recorded as ${option.method.label}',
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

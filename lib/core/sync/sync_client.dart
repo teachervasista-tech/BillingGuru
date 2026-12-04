@@ -610,6 +610,12 @@ abstract final class SyncBootstrap {
           whereArgs: [saleId],
         ))
           SyncRow('sale_items', SyncRowMode.insertIgnore, clean(item)),
+        for (final payment in await txn.query(
+          'sale_payments',
+          where: 'sale_id = ?',
+          whereArgs: [saleId],
+        ))
+          SyncRow('sale_payments', SyncRowMode.insertIgnore, clean(payment)),
         for (final r in returns)
           SyncRow('sale_returns', SyncRowMode.insertIgnore, clean(r)),
         if (returnIds.isNotEmpty)

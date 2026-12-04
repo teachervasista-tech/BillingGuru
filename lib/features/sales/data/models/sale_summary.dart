@@ -1,6 +1,7 @@
 import '../../../checkout/domain/payment.dart';
 import '../../../checkout/domain/sale.dart';
 import '../../../checkout/domain/sale_item.dart';
+import '../../../checkout/domain/sale_payment.dart';
 
 /// Lifecycle of a sale after checkout.
 enum SaleStatus {
@@ -47,6 +48,7 @@ class SaleSummary {
     this.customerName,
     this.sellerName,
     this.gst,
+    this.splitTotals = const {},
   });
 
   final String id;
@@ -69,10 +71,19 @@ class SaleSummary {
   /// GST details when the sale was billed with GST.
   final SaleGst? gst;
 
+  /// Amount per method when the bill was split; empty otherwise.
+  final Map<PaymentMethod, int> splitTotals;
+
+  /// Readable payment, e.g. `UPI` or `Split (Cash, UPI)`.
+  String get paymentLabel => splitTotals.isEmpty
+      ? PaymentMethod.labelOf(paymentMethod)
+      : 'Split (${splitTotals.keys.map((m) => m.label).join(', ')})';
+
   /// Amount actually kept after refunds.
   int get netTotalCents => totalCents - refundedCents;
 
-  Sale toSale(List<SaleItem> items) => Sale(
+  Sale toSale(List<SaleItem> items, {List<SalePayment> payments = const []}) =>
+      Sale(
     id: id,
     invoiceNumber: invoiceNumber,
     items: items,
@@ -80,14 +91,13 @@ class SaleSummary {
     discountCents: discountCents,
     taxCents: taxCents,
     totalCents: totalCents,
-    paymentMethod: PaymentMethod.values.firstWhere(
-      (m) => m.name == paymentMethod,
-      orElse: () => PaymentMethod.cash,
-    ),
+    paymentMethod: PaymentMethod.tryParse(paymentMethod) ??
+        (payments.isNotEmpty ? payments.first.method : PaymentMethod.cash),
     createdAt: createdAt,
     syncStatus: syncStatus,
     customerId: customerId,
     customerName: customerName,
     gst: gst,
+    payments: payments,
   );
 }
