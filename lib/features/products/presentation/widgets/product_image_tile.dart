@@ -35,7 +35,7 @@ class ProductImageTile extends ConsumerWidget {
         return 0;
       }),
     );
-    final isOutOfStock = product.stockQuantity - inCart <= 0;
+    final isOutOfStock = !product.canSellMore(inCart);
     final price = CurrencyFormatter.formatCents(
       product.priceCents,
       currency: ref.watch(currencyProvider),

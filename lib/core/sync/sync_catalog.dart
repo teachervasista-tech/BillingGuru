@@ -69,11 +69,18 @@ abstract final class SyncCatalog {
   ) async {
     final rev = await SyncMeta.currentRev(db);
     final tables = <String, List<Map<String, Object?>>>{};
+    // A newly paired phone needs today's orders, not the whole history.
+    final recent = DateTime.now()
+        .subtract(const Duration(days: 2))
+        .toIso8601String();
     for (final table in syncedDownTables) {
+      final recentOnly = since == 0 && syncedDownRecentOnly.contains(table);
       final rows = await db.query(
         table,
-        where: 'sync_rev > ? AND sync_rev <= ?',
-        whereArgs: [since, rev],
+        where: recentOnly
+            ? 'sync_rev > ? AND sync_rev <= ? AND ${_recentColumn(table)}'
+            : 'sync_rev > ? AND sync_rev <= ?',
+        whereArgs: [since, rev, if (recentOnly) recent],
         orderBy: 'sync_rev',
       );
       tables[table] = [
@@ -105,6 +112,15 @@ abstract final class SyncCatalog {
       ],
     );
   }
+
+  /// Rows of [table] belonging to orders made since `?`.
+  static String _recentColumn(String table) => switch (table) {
+    'orders' => 'created_at >= ?',
+    'order_items' =>
+      'order_id IN (SELECT id FROM orders WHERE created_at >= ?)',
+    'kots' => 'created_at >= ?',
+    _ => 'kot_id IN (SELECT id FROM kots WHERE created_at >= ?)',
+  };
 
   /// Phone side: stores the PC's shared settings. Returns true when any
   /// changed, so the app reloads its settings.

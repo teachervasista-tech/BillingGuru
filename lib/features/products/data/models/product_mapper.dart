@@ -18,6 +18,7 @@ class ProductMapper {
       gstRateBp: map['gst_rate_bp'] as int?,
       cessRateBp: map['cess_rate_bp'] as int? ?? 0,
       priceIncludesTax: (map['price_includes_tax'] as int? ?? 1) == 1,
+      trackStock: (map['track_stock'] as int? ?? 1) == 1,
     );
   }
 
@@ -38,6 +39,7 @@ class ProductMapper {
       'gst_rate_bp': product.gstRateBp,
       'cess_rate_bp': product.cessRateBp,
       'price_includes_tax': product.priceIncludesTax ? 1 : 0,
+      'track_stock': product.trackStock ? 1 : 0,
     };
   }
 }

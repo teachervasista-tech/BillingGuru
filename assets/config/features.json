@@ -9,5 +9,7 @@
   "inventoryEnabled": true,
   "expensesEnabled": true,
   "settingsEnabled": true,
-  "checkoutEnabled": false
+  "checkoutEnabled": false,
+  "ordersEnabled": false,
+  "kitchenEnabled": false
 }

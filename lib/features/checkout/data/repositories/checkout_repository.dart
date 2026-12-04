@@ -57,7 +57,7 @@ class CheckoutRepository {
       for (final item in sale.items) {
         final products = await transaction.query(
           'products',
-          columns: ['stock_quantity'],
+          columns: ['stock_quantity', 'track_stock'],
           where: 'id = ? AND is_active = ?',
           whereArgs: [item.productId, 1],
           limit: 1,
@@ -69,7 +69,9 @@ class CheckoutRepository {
 
         final availableStock = products.first['stock_quantity'] as int;
 
-        if (availableStock < item.quantity) {
+        // Made-to-order dishes: the count may go below zero.
+        final tracked = (products.first['track_stock'] as int? ?? 1) == 1;
+        if (tracked && availableStock < item.quantity) {
           throw Exception('Insufficient stock for product: ${item.productId}');
         }
       }

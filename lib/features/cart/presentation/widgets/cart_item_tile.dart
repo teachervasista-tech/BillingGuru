@@ -3,6 +3,7 @@ import 'package:billing_guru/core/currency/currency_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../orders/presentation/order_providers.dart';
 import '../../domain/cart_item.dart';
 import '../view_models/cart_view_model.dart';
 
@@ -28,8 +29,43 @@ class CartItemTile extends ConsumerWidget {
     return CurrencyFormatter.formatCents(cents, currency: currency);
   }
 
+  Future<void> _editNote(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController(text: item.note ?? '');
+    final note = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Note for ${item.product.name}'),
+        content: TextField(
+          key: const Key('cartNoteField'),
+          controller: controller,
+          autofocus: true,
+          maxLength: 80,
+          decoration: const InputDecoration(
+            hintText: 'e.g. less spicy, no onion',
+          ),
+          onSubmitted: (value) => Navigator.pop(context, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    // Not disposed here: the dialog may still be animating out.
+    if (note != null) {
+      ref.read(cartProvider.notifier).setNote(item.product.id, note);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final onOrder = ref.watch(activeOrderProvider) != null;
     final cartViewModel = ref.read(cartProvider.notifier);
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
@@ -56,7 +92,7 @@ class CartItemTile extends ConsumerWidget {
       constraints: buttonConstraints,
       iconSize: 24,
       icon: const Icon(Icons.add_circle_outline),
-      onPressed: item.quantity >= item.product.stockQuantity
+      onPressed: !item.product.canSellMore(item.quantity)
           ? null
           : () => cartViewModel.increaseQuantity(item.product.id),
     );
@@ -79,25 +115,42 @@ class CartItemTile extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(
           children: [
-            // Column 1: name, price each.
+            // Column 1: name, price each (and the kitchen note on orders;
+            // tap to change it).
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    item.product.name,
-                    style: bold,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    '${formatMoney(ref, item.product.priceCents)} each',
-                    style: theme.textTheme.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+              child: InkWell(
+                onTap: onOrder ? () => _editNote(context, ref) : null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      item.product.name,
+                      style: bold,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '${formatMoney(ref, item.product.priceCents)} each',
+                      style: theme.textTheme.bodySmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (onOrder)
+                      Text(
+                        item.note ?? 'Add note',
+                        key: Key('cartNote-${item.product.id}'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontStyle: FontStyle.italic,
+                          color: item.note == null
+                              ? theme.colorScheme.primary
+                              : null,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
               ),
             ),
             // Column 2: - count +, always the same width.

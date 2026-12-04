@@ -84,20 +84,21 @@ class SaleSummary {
 
   Sale toSale(List<SaleItem> items, {List<SalePayment> payments = const []}) =>
       Sale(
-    id: id,
-    invoiceNumber: invoiceNumber,
-    items: items,
-    subtotalCents: subtotalCents,
-    discountCents: discountCents,
-    taxCents: taxCents,
-    totalCents: totalCents,
-    paymentMethod: PaymentMethod.tryParse(paymentMethod) ??
-        (payments.isNotEmpty ? payments.first.method : PaymentMethod.cash),
-    createdAt: createdAt,
-    syncStatus: syncStatus,
-    customerId: customerId,
-    customerName: customerName,
-    gst: gst,
-    payments: payments,
-  );
+        id: id,
+        invoiceNumber: invoiceNumber,
+        items: items,
+        subtotalCents: subtotalCents,
+        discountCents: discountCents,
+        taxCents: taxCents,
+        totalCents: totalCents,
+        paymentMethod:
+            PaymentMethod.tryParse(paymentMethod) ??
+            (payments.isNotEmpty ? payments.first.method : PaymentMethod.cash),
+        createdAt: createdAt,
+        syncStatus: syncStatus,
+        customerId: customerId,
+        customerName: customerName,
+        gst: gst,
+        payments: payments,
+      );
 }

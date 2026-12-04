@@ -7,13 +7,13 @@ in phases. Each phase is added here when it lands.
 |-------|------|--------|
 | 1 | GST-compliant billing | Done |
 | 2 | UPI and card payments, split bills, day close, reconciliation | Done |
-| 3 | Orders, kitchen tickets (KOT) and kitchen display (Restaurant module) | Planned |
+| 3 | Orders, kitchen tickets (KOT) and kitchen display (Restaurant module) | Done |
 | 4 | Recipes, ingredient stock and food cost (Restaurant module) | Planned |
 | 5 | Zomato and Swiggy orders (manual first, then a connector) | Planned |
 
 ## Before you upgrade
 
-- **Database update (v10 and v11).** It runs by itself the first time 4.0.0 starts.
+- **Database update (v10 to v12).** It runs by itself the first time 4.0.0 starts.
   Make a backup first (Settings → Data → Back up now). A 4.0.0 backup cannot
   be restored into 3.x.
 - **Update the PC and the phones together.**
@@ -143,9 +143,74 @@ UPI payments taken in the app against what reached the bank:
 The summary shows, per method, how much was taken and how much was found on
 statements.
 
+### Restaurant: tables, orders, kitchen tickets and kitchen display
+
+Two new modules, both **off** until switched on in **Settings → Modules**:
+**Orders** (tables and open orders) and **Kitchen** (the kitchen display).
+With either on, **Settings → Restaurant** appears.
+
+**Setting up (on the PC).** In Settings → Restaurant:
+
+- **Kitchen stations**: where dishes are made, for example *Kitchen*,
+  *Tandoor*, *Bar*. Give a station a **ticket printer** and its tickets
+  print there by themselves. Without a printer they only show on the
+  kitchen screen. With no station at all, every dish goes on one kitchen
+  ticket.
+- **Which station makes each category.** Categories use the first station
+  unless you pick another. Choose **Not for the kitchen** for drinks from
+  the fridge or packaged goods: they are billed but get no ticket.
+- **Tables**: add them one by one (name, area, seats) or **Add several**
+  (T1, T2, …). Paired phones get the setup from the PC.
+
+**Products.** The product form has a new **Track stock** switch. Turn it
+off for dishes made to order: they can always be sold, whatever the stock
+count says (the count still goes down, so it can go below zero).
+
+**Taking an order.**
+
+1. Open **Orders**. Tap a free table, or **New takeaway** / **New
+   delivery** (the customer's name or phone is optional).
+2. The PoS opens with a bar at the top naming the order. Add dishes as
+   usual. Tap a dish's name in the cart to add a **kitchen note** ("less
+   spicy").
+3. **Send to kitchen** saves the order and makes the tickets: one per
+   station, with only what is new since the last ticket. Dishes taken off
+   after they were sent get a **cancellation ticket**. **Save** keeps the
+   order without sending anything.
+4. Tap the table again to add more. The bar's menu has **Print bill** (a
+   bill marked *not paid*, with a UPI QR code for the amount when a UPI
+   option has a UPI ID), **Leave without saving** and **Cancel order**.
+5. Bill as usual with **Checkout** (or **Print**). Anything not yet sent
+   goes to the kitchen, and the order closes. The sale is an ordinary sale,
+   with GST and split payments as before.
+
+On the Orders screen a table shows its total, how long it has been open
+and whether something is not sent yet. Its menu can **move the order to
+another table** or cancel it.
+
+**Kitchen display.** Tickets in three columns, **New**, **Preparing** and
+**Ready** (one list on phones), with the dishes, quantities and notes.
+
+- Tap a ticket to move it on. Its border turns amber after 10 minutes and
+  red after 20.
+- A ticket's menu can move it back a step or print it.
+- Cancellation tickets are marked *CANCEL*. Tap one once it has been seen.
+- Choose a station at the top to see only its tickets.
+
+Run the kitchen display on the PC, or on a paired phone or tablet. While
+the Orders or Kitchen screen is open, a phone syncs every 3 seconds instead
+of every 10.
+
+**Phones.** Orders and tickets made on a phone go to the PC, and the PC
+sends every till's orders back down, so all devices see the same tables. A
+newly paired phone gets the last two days of orders. When two devices change
+the same order at the same moment, the later change wins.
+
 ## Not included
 
 - E-invoicing (IRN / e-invoice QR) and e-way bills.
 - Discounts on GST bills (the app has no bill discount yet).
 - UPI or card payment gateways: payments are confirmed by the cashier and
   checked later against statements.
+- Splitting one table's bill between guests, merging tables and course
+  timing (fire / hold) for kitchen tickets.

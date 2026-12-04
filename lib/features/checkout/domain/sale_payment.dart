@@ -30,9 +30,8 @@ class SalePayment {
   final int? tenderedCents;
   final int changeCents;
 
-  String get label => optionName?.trim().isNotEmpty == true
-      ? optionName!.trim()
-      : method.label;
+  String get label =>
+      optionName?.trim().isNotEmpty == true ? optionName!.trim() : method.label;
 }
 
 /// A tender entered at checkout, before the sale exists.

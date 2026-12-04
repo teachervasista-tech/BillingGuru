@@ -142,9 +142,19 @@ abstract final class SyncWhitelist {
     'expenses',
     'products',
     'shifts',
+    'orders',
+    'order_items',
+    'kots',
+    'kot_items',
   };
 
-  static const upsertTables = {'products', 'customers'};
+  /// Order rows are sent whole after every change on the phone.
+  static const upsertTables = {
+    'products',
+    'customers',
+    'orders',
+    'order_items',
+  };
 
   static const deltas = {
     'products': {'stock_quantity'},
@@ -154,6 +164,7 @@ abstract final class SyncWhitelist {
 
   static const sets = {
     'sales': {'status'},
+    'kots': {'status', 'updated_at'},
     'products': {'is_active', 'cost_price_cents'},
   };
 

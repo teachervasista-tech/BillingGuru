@@ -27,10 +27,12 @@ final saleItemsProvider = FutureProvider.family<List<SaleItem>, String>((
   return ref.read(salesRepositoryProvider).getSaleItems(saleId);
 });
 
-final salePaymentsProvider =
-    FutureProvider.family<List<SalePayment>, String>((ref, saleId) {
-      return ref.read(salesRepositoryProvider).getSalePayments(saleId);
-    });
+final salePaymentsProvider = FutureProvider.family<List<SalePayment>, String>((
+  ref,
+  saleId,
+) {
+  return ref.read(salesRepositoryProvider).getSalePayments(saleId);
+});
 
 final salesViewModelProvider =
     AsyncNotifierProvider<SalesViewModel, SalesState>(SalesViewModel.new);

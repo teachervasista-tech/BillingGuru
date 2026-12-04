@@ -101,8 +101,8 @@ class SalesLocalService {
       for (final row in rows) {
         final method = PaymentMethod.tryParse(row.stringOf('method'));
         if (method == null) continue;
-        result.putIfAbsent(row.stringOf('sale_id'), () => {})[method] =
-            row.intOf('amount');
+        result.putIfAbsent(row.stringOf('sale_id'), () => {})[method] = row
+            .intOf('amount');
       }
     }
     return result;

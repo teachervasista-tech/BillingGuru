@@ -579,6 +579,29 @@ Added by `_v11Payments`.
 `sales.payment_method` stays the bill's summary: the single method, or
 `split` when it was paid more than one way.
 
+## Schema v12: restaurant (4.0.0)
+
+Added by `_v12Restaurant`. None of these tables have foreign keys, because
+rows arrive from other devices in any order.
+
+| Table / column | Purpose |
+|----------------|---------|
+| `products.track_stock` | 1 = stock is checked at sale (default); 0 = made to order, sells at any count |
+| `product_categories.station_id` | Station that makes the category: NULL = first station, `-` = not for the kitchen |
+| `kitchen_stations` | `name`, `printer_name` (tickets print there without asking), `sort_order`, `is_active` |
+| `dining_tables` | `name`, `area`, `seats`, `sort_order`, `is_active` |
+| `orders` | `order_number` (per day; `M1-` prefix on phones), `order_type` (`dine_in` / `takeaway` / `delivery`), `table_id`, `table_name`, `covers`, `customer_name`, `status` (`open` / `billed` / `cancelled`), `sale_id`, `total_cents`, `device_id`, `user_id`, `closed_at` |
+| `order_items` | One line per product: `product_name`, `unit_price_cents`, `quantity`, `sent_quantity` (what the kitchen has a ticket for), `notes` |
+| `kots` | Kitchen ticket: `kot_number` (per day), `station_id`, `station_name`, `order_label`, `is_cancel`, `status` (`new` / `preparing` / `ready` / `served` / `cancelled`) |
+| `kot_items` | `product_name`, `quantity` (negative on a cancellation), `notes` |
+
+**Sync.** All six new tables have `sync_rev` triggers and go down to phones
+(order tables: only the last 2 days on a phone's first pull). Phones send
+`orders` and `order_items` up as whole rows (upsert), `kots` and `kot_items`
+as new rows, and ticket status changes as sets. The PC ignores a change to
+an order that is already billed or cancelled, and a ticket status that would
+move a ticket backwards.
+
 ## Migration Strategy
 
 Database versions managed in initialization:

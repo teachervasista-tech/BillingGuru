@@ -62,7 +62,7 @@ class ProductListItem extends ConsumerWidget {
           )
         : 0;
     final availableStock = product.stockQuantity - inCart;
-    final isOutOfStock = availableStock <= 0;
+    final isOutOfStock = !product.canSellMore(inCart);
 
     // PoS: picture, name, available stock, price and Add.
     if (showAddToCart && !showManagementActions) {
@@ -83,7 +83,9 @@ class ProductListItem extends ConsumerWidget {
           ),
           subtitle: isOutOfStock
               ? Text('Out of stock', style: TextStyle(color: colorScheme.error))
-              : Text('Stock: $availableStock'),
+              : product.trackStock
+              ? Text('Stock: $availableStock')
+              : null,
           trailing: Wrap(
             spacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,

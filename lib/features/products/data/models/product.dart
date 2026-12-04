@@ -15,6 +15,7 @@ class Product {
     int? gstRateBp,
     this.cessRateBp = 0,
     this.priceIncludesTax = true,
+    this.trackStock = true,
   }) : gstRateBp = gstRateBp ?? taxRate * 100;
 
   final String id;
@@ -45,6 +46,12 @@ class Product {
   /// Whether [priceCents] already includes GST (GST billing only).
   final bool priceIncludesTax;
 
+  /// False for dishes made to order: they sell whatever the count says.
+  final bool trackStock;
+
+  /// How many more can be put in a cart that already holds [inCart].
+  bool canSellMore(int inCart) => !trackStock || inCart < stockQuantity;
+
   Product copyWith({
     String? id,
     String? shortCode,
@@ -61,6 +68,7 @@ class Product {
     int? gstRateBp,
     int? cessRateBp,
     bool? priceIncludesTax,
+    bool? trackStock,
   }) {
     return Product(
       id: id ?? this.id,
@@ -78,6 +86,7 @@ class Product {
       gstRateBp: gstRateBp ?? this.gstRateBp,
       cessRateBp: cessRateBp ?? this.cessRateBp,
       priceIncludesTax: priceIncludesTax ?? this.priceIncludesTax,
+      trackStock: trackStock ?? this.trackStock,
     );
   }
 }

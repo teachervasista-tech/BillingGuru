@@ -44,6 +44,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
   late final TextEditingController _hsnController;
   late int _gstRateBp;
   late bool _priceIncludesTax;
+  late bool _trackStock;
 
   bool _isSaving = false;
   bool _hasAddedProduct = false;
@@ -87,6 +88,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
     _hsnController = TextEditingController(text: product?.hsnSac ?? '');
     _gstRateBp = product?.gstRateBp ?? gst.defaultRateBp;
     _priceIncludesTax = product?.priceIncludesTax ?? gst.pricesIncludeTax;
+    _trackStock = product?.trackStock ?? true;
 
     _categoryController = TextEditingController(text: product?.category ?? '');
     _shortCodeController = TextEditingController(
@@ -172,6 +174,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
         imagePath: _imagePath,
         costPriceCents: costPriceCents,
         gst: gstFields,
+        trackStock: _trackStock,
       );
     } else {
       final oldImagePath = widget.product?.imagePath;
@@ -187,6 +190,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
         imagePath: _imagePath,
         costPriceCents: costPriceCents,
         gst: gstFields,
+        trackStock: _trackStock,
       );
       if (success && oldImagePath != null && oldImagePath != _imagePath) {
         await ProductImageStorage.deleteImage(oldImagePath);
@@ -618,6 +622,21 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                           }
                         },
                       ),
+                    ),
+                  ),
+                  _ordered(
+                    9,
+                    SwitchListTile(
+                      key: const Key('trackStockSwitch'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: const Text('Track stock'),
+                      subtitle: const Text(
+                        'Off for dishes made to order: they can always be '
+                        'sold.',
+                      ),
+                      value: _trackStock,
+                      onChanged: (value) => setState(() => _trackStock = value),
                     ),
                   ),
                 ],

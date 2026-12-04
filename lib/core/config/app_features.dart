@@ -22,6 +22,12 @@ class AppFeatures {
   /// Day close and payment reconciliation.
   static const payments = 'paymentsEnabled';
 
+  /// Restaurant: tables, orders and kitchen tickets (off unless switched on).
+  static const orders = 'ordersEnabled';
+
+  /// Restaurant: the kitchen display screen.
+  static const kitchen = 'kitchenEnabled';
+
   /// When false the PoS screen shows Print instead of Checkout.
   static const checkout = 'checkoutEnabled';
 
@@ -38,6 +44,8 @@ class AppFeatures {
     settings,
     checkout,
     payments,
+    orders,
+    kitchen,
   ];
 
   final Map<String, bool> flags;
@@ -56,6 +64,9 @@ class AppFeatures {
   bool get settingsEnabled => isEnabled(settings);
   bool get checkoutEnabled => isEnabled(checkout);
   bool get paymentsEnabled => isEnabled(payments);
+  bool get ordersEnabled => isEnabled(orders);
+  bool get kitchenEnabled => isEnabled(kitchen);
+  bool get restaurantEnabled => ordersEnabled || kitchenEnabled;
 
   AppFeatures withFlag(String key, bool value) =>
       AppFeatures({...flags, key: value});

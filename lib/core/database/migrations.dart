@@ -19,12 +19,31 @@ final Map<int, Migration> appMigrations = {
   9: _v9Sync,
   10: _v10Gst,
   11: _v11Payments,
+  12: _v12Restaurant,
 };
 
 /// Tables the PC sends down to paired phones. Each carries a `sync_rev`
 /// stamped by triggers from the `sync_meta` counter, so a pull can ask for
 /// "everything changed since rev N" without any service having to know.
-const syncedDownTables = ['users', 'product_categories', 'products'];
+/// Parents come before children (stations before categories that use them,
+/// orders before their items).
+const syncedDownTables = [..._v9SyncedTables, ..._v12SyncedTables];
+
+const _v9SyncedTables = ['users', 'product_categories', 'products'];
+
+/// Restaurant tables (v12). Order tables go both ways: phones push their
+/// changes up, and every device gets everyone's orders down.
+const _v12SyncedTables = [
+  'kitchen_stations',
+  'dining_tables',
+  'orders',
+  'order_items',
+  'kots',
+  'kot_items',
+];
+
+/// Busy tables a phone only needs recent rows of on its first pull.
+const syncedDownRecentOnly = {'orders', 'order_items', 'kots', 'kot_items'};
 
 /// Palette shared by product and expense category pickers (ARGB).
 const categoryPalette = [
@@ -481,45 +500,8 @@ Future<void> _v9Sync(DatabaseExecutor db) async {
     )
   ''');
 
-  const bump =
-      "UPDATE sync_meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'rev';";
-  const current =
-      "(SELECT CAST(value AS INTEGER) FROM sync_meta WHERE key = 'rev')";
-  for (final table in syncedDownTables) {
-    await addColumnIfMissing(
-      db,
-      table,
-      'sync_rev',
-      'INTEGER NOT NULL DEFAULT 0',
-    );
-    await db.execute('''
-      CREATE TRIGGER IF NOT EXISTS ${table}_sync_ins AFTER INSERT ON $table
-      BEGIN
-        $bump
-        UPDATE $table SET sync_rev = $current WHERE id = NEW.id;
-        DELETE FROM sync_tombstones
-          WHERE table_name = '$table' AND row_id = NEW.id;
-      END
-    ''');
-    // Recursive triggers are off, so the inner UPDATE does not fire this
-    // trigger again.
-    await db.execute('''
-      CREATE TRIGGER IF NOT EXISTS ${table}_sync_upd AFTER UPDATE ON $table
-      BEGIN
-        $bump
-        UPDATE $table SET sync_rev = $current WHERE id = NEW.id;
-      END
-    ''');
-    await db.execute('''
-      CREATE TRIGGER IF NOT EXISTS ${table}_sync_del AFTER DELETE ON $table
-      BEGIN
-        $bump
-        INSERT OR REPLACE INTO sync_tombstones (table_name, row_id, sync_rev)
-          VALUES ('$table', OLD.id, $current);
-      END
-    ''');
-    // Existing rows count as changed once, so a first pull gets them all.
-    await db.execute('UPDATE $table SET sync_rev = 0');
+  for (final table in _v9SyncedTables) {
+    await _addSyncTriggers(db, table);
   }
 
   await addColumnIfMissing(db, 'sales', 'device_id', 'TEXT');
@@ -734,6 +716,157 @@ Future<void> _v11Payments(DatabaseExecutor db) async {
     'CREATE INDEX IF NOT EXISTS idx_payment_matches_line '
     'ON payment_matches (line_id)',
   );
+}
+
+/// Change counter and tombstone triggers for a table the PC sends down.
+Future<void> _addSyncTriggers(DatabaseExecutor db, String table) async {
+  const bump =
+      "UPDATE sync_meta SET value = CAST(value AS INTEGER) + 1 WHERE key = 'rev';";
+  const current =
+      "(SELECT CAST(value AS INTEGER) FROM sync_meta WHERE key = 'rev')";
+  await addColumnIfMissing(db, table, 'sync_rev', 'INTEGER NOT NULL DEFAULT 0');
+  await db.execute('''
+    CREATE TRIGGER IF NOT EXISTS ${table}_sync_ins AFTER INSERT ON $table
+    BEGIN
+      $bump
+      UPDATE $table SET sync_rev = $current WHERE id = NEW.id;
+      DELETE FROM sync_tombstones
+        WHERE table_name = '$table' AND row_id = NEW.id;
+    END
+  ''');
+  // Recursive triggers are off, so the inner UPDATE does not fire this
+  // trigger again.
+  await db.execute('''
+    CREATE TRIGGER IF NOT EXISTS ${table}_sync_upd AFTER UPDATE ON $table
+    BEGIN
+      $bump
+      UPDATE $table SET sync_rev = $current WHERE id = NEW.id;
+    END
+  ''');
+  await db.execute('''
+    CREATE TRIGGER IF NOT EXISTS ${table}_sync_del AFTER DELETE ON $table
+    BEGIN
+      $bump
+      INSERT OR REPLACE INTO sync_tombstones (table_name, row_id, sync_rev)
+        VALUES ('$table', OLD.id, $current);
+    END
+  ''');
+  // Existing rows count as changed once, so a first pull gets them all.
+  await db.execute('UPDATE $table SET sync_rev = 0');
+}
+
+// v11 -> v12: restaurant. Kitchen stations (each with an optional printer)
+// and the categories they cook; dining tables; orders with their items,
+// kitchen tickets (KOTs) and ticket lines. Products can be sold without
+// tracking stock (dishes made to order).
+Future<void> _v12Restaurant(DatabaseExecutor db) async {
+  await addColumnIfMissing(
+    db,
+    'products',
+    'track_stock',
+    'INTEGER NOT NULL DEFAULT 1',
+  );
+  await addColumnIfMissing(db, 'product_categories', 'station_id', 'TEXT');
+
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS kitchen_stations (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      printer_name TEXT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''');
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS dining_tables (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      area TEXT NOT NULL DEFAULT '',
+      seats INTEGER NOT NULL DEFAULT 4,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''');
+  // No foreign keys: rows arrive from other devices in any order.
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS orders (
+      id TEXT PRIMARY KEY,
+      order_number TEXT NOT NULL,
+      order_type TEXT NOT NULL,
+      table_id TEXT,
+      table_name TEXT,
+      covers INTEGER NOT NULL DEFAULT 0,
+      customer_name TEXT,
+      notes TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      sale_id TEXT,
+      total_cents INTEGER NOT NULL DEFAULT 0,
+      device_id TEXT,
+      user_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      closed_at TEXT
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status)',
+  );
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS order_items (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      product_name TEXT NOT NULL,
+      unit_price_cents INTEGER NOT NULL,
+      quantity INTEGER NOT NULL,
+      sent_quantity INTEGER NOT NULL DEFAULT 0,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items (order_id)',
+  );
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS kots (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      kot_number TEXT NOT NULL,
+      station_id TEXT,
+      station_name TEXT,
+      order_label TEXT NOT NULL,
+      is_cancel INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'new',
+      device_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_kots_status ON kots (status, created_at)',
+  );
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS kot_items (
+      id TEXT PRIMARY KEY,
+      kot_id TEXT NOT NULL,
+      order_item_id TEXT,
+      product_name TEXT NOT NULL,
+      quantity INTEGER NOT NULL,
+      notes TEXT
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_kot_items_kot ON kot_items (kot_id)',
+  );
+
+  for (final table in _v12SyncedTables) {
+    await _addSyncTriggers(db, table);
+  }
 }
 
 /// Part of v7: the installer account that sets the system up.

@@ -11,6 +11,7 @@ import '../../../cart/domain/cart_item.dart';
 import '../../../cart/presentation/view_models/cart_view_model.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../../../customers/presentation/customer_providers.dart';
+import '../../../orders/presentation/order_providers.dart';
 import '../../../sales/presentation/view_models/sales_view_model.dart';
 import '../../../dashboard/presentation/view_models/dashboard_view_model.dart';
 import '../../../reports/presentation/providers/report_providers.dart';
@@ -104,6 +105,10 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
     await ref.read(checkoutRepositoryProvider).saveSale(sale);
     _recordedSale = sale;
     _recordedCartSignature = signature;
+
+    // A restaurant order billed: close it, and send the kitchen anything it
+    // has not had yet.
+    await ref.read(activeOrderProvider.notifier).billed(cart, sale.id);
 
     ref.invalidate(dashboardViewModelProvider);
     ref.invalidate(salesViewModelProvider);
@@ -243,7 +248,9 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
       discountCents: 0,
       taxCents: totals.taxCents,
       totalCents: totals.totalCents,
-      paymentMethod: entries.length == 1 ? entries.single.method : paymentMethod,
+      paymentMethod: entries.length == 1
+          ? entries.single.method
+          : paymentMethod,
       payments: salePayments,
       createdAt: now,
       syncStatus: 'pending',

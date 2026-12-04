@@ -279,9 +279,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               key: const Key('addPartPaymentButton'),
               onPressed: () => _addPart(option, total),
               icon: const Icon(Icons.add),
-              label: Text(
-                'Add ${formatMoney(ref, amount)} by ${option.name}',
-              ),
+              label: Text('Add ${formatMoney(ref, amount)} by ${option.name}'),
             )
           else
             TextButton.icon(

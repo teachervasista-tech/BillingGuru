@@ -148,8 +148,35 @@ class SyncClient {
   void start({bool syncFirst = true}) {
     _timer?.cancel();
     if (status.value.pairing == null || _disposed) return;
-    _timer = Timer.periodic(interval, (_) => unawaited(syncNow()));
+    _timer = Timer.periodic(_currentInterval, (_) => unawaited(syncNow()));
     if (syncFirst) unawaited(syncNow());
+  }
+
+  /// How often to sync while an order or kitchen screen is open.
+  static const fastInterval = Duration(seconds: 3);
+  int _fastHolds = 0;
+
+  Duration get _currentInterval => _fastHolds > 0 ? fastInterval : interval;
+
+  /// Syncs every [fastInterval] until the returned function is called (an
+  /// order or kitchen screen is open, so tickets show up quickly).
+  void Function() holdFast() {
+    _fastHolds++;
+    _restartTimer();
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      _fastHolds--;
+      _restartTimer();
+    };
+  }
+
+  void _restartTimer() {
+    if (_timer == null || _disposed) return;
+    _timer!.cancel();
+    _timer = Timer.periodic(_currentInterval, (_) => unawaited(syncNow()));
+    if (_fastHolds > 0) unawaited(syncNow());
   }
 
   void stop() {

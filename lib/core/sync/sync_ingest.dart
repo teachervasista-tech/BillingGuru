@@ -108,6 +108,9 @@ class SyncIngestService {
           }
         }
         for (final set in change.sets) {
+          if (set.table == 'kots' && !await _kotMovesForward(txn, set)) {
+            continue;
+          }
           final count = await txn.update(
             set.table,
             set.values,
@@ -186,8 +189,20 @@ class SyncIngestService {
       ..removeWhere((key, _) => SyncWhitelist.ignoredColumns.contains(key));
     final id = values['id'] as String;
 
-    if (row.table == 'sales' || row.table == 'shifts') {
+    if (const {'sales', 'shifts', 'orders', 'kots'}.contains(row.table)) {
       values['device_id'] = deviceId;
+    }
+    if (row.table == 'orders' && row.mode == SyncRowMode.upsert) {
+      // A billed or cancelled order is final: a late edit from a phone does
+      // not reopen it.
+      final current = await txn.query(
+        'orders',
+        columns: ['status'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      if (current.isNotEmpty && current.first['status'] != 'open') return;
     }
     if (row.table == 'products') {
       values['category'] = await ProductCategoryService.ensure(
@@ -225,6 +240,27 @@ class SyncIngestService {
           await txn.update(row.table, update, where: 'id = ?', whereArgs: [id]);
         }
     }
+  }
+
+  /// Kitchen tickets only move forward (new, preparing, ready, served), so
+  /// a slow phone cannot undo a bump made on the kitchen screen. Cancelled
+  /// is final.
+  static Future<bool> _kotMovesForward(Transaction txn, SyncSet set) async {
+    final next = set.values['status'];
+    if (next is! String) return true;
+    final rows = await txn.query(
+      'kots',
+      columns: ['status'],
+      where: 'id = ?',
+      whereArgs: [set.id],
+      limit: 1,
+    );
+    if (rows.isEmpty) return true; // reported as not found
+    const order = ['new', 'preparing', 'ready', 'served'];
+    final current = rows.first['status'] as String;
+    if (current == 'cancelled') return false;
+    if (next == 'cancelled') return true;
+    return order.indexOf(next) > order.indexOf(current);
   }
 
   static bool _isConstraint(DatabaseException error) =>

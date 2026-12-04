@@ -49,11 +49,14 @@ Future<bool> showReceiptPrintDialog(
   ).then((printed) => printed ?? false);
 }
 
-/// Prints plain text (e.g. a day-close report) on the receipt printer.
+/// Prints plain text (e.g. a day-close report) on the receipt printer, with
+/// an optional QR code under it (e.g. a UPI payment link on a pre-bill).
 Future<bool> showTextPrintDialog(
   BuildContext context, {
   required String title,
   required String text,
+  String? qrData,
+  String? qrCaption,
   ReceiptPaperSize paperSize = ReceiptPaperSize.threeInch,
   PrinterLoader printerLoader = _listSystemPrinters,
 }) {
@@ -63,10 +66,135 @@ Future<bool> showTextPrintDialog(
       title: title,
       receipt: text,
       logo: null,
+      qrData: qrData,
+      qrCaption: qrCaption,
       paperSize: paperSize,
       printerLoader: printerLoader,
     ),
   ).then((printed) => printed ?? false);
+}
+
+/// Receipt-roll PDF of [text] in a monospaced font, with an optional logo
+/// above and QR code below.
+Future<Uint8List> buildTextReceiptPdf(
+  String text, {
+  required ReceiptPaperSize paperSize,
+  Uint8List? logo,
+  String? qrData,
+  String? qrCaption,
+}) async {
+  final doc = pw.Document();
+  pw.MemoryImage? logoImage;
+  if (logo != null) {
+    try {
+      logoImage = pw.MemoryImage(logo);
+    } catch (_) {
+      logoImage = null;
+    }
+  }
+  // Printer drivers handle a fixed page height better than the unbounded
+  // roll format.
+  final lines = '\n'.allMatches(text).length + 1;
+  final height =
+      lines * 11.0 +
+      (logoImage != null ? 76 : 0) +
+      (qrData != null ? 150 : 0) +
+      48;
+  doc.addPage(
+    pw.Page(
+      pageFormat: PdfPageFormat(paperSize.printableWidth, height),
+      margin: pw.EdgeInsets.symmetric(
+        horizontal: paperSize.horizontalMargin,
+        vertical: 16,
+      ),
+      build: (_) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          if (logoImage != null)
+            pw.Center(
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 8),
+                child: pw.Image(logoImage, height: 60),
+              ),
+            ),
+          pw.Text(
+            text,
+            style: pw.TextStyle(
+              font: pw.Font.courierBold(),
+              fontSize: paperSize.fontSize,
+            ),
+          ),
+          if (qrData != null)
+            pw.Center(
+              child: pw.Padding(
+                padding: const pw.EdgeInsets.only(top: 8),
+                child: pw.Column(
+                  children: [
+                    pw.BarcodeWidget(
+                      barcode: pw.Barcode.qrCode(),
+                      data: qrData,
+                      width: 110,
+                      height: 110,
+                    ),
+                    if (qrCaption != null)
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(top: 4),
+                        child: pw.Text(
+                          qrCaption,
+                          style: pw.TextStyle(
+                            font: pw.Font.courierBold(),
+                            fontSize: paperSize.fontSize,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+  return doc.save();
+}
+
+/// Prints [text] on the printer called [printerName] without asking (e.g.
+/// kitchen tickets). False when the printer is not found or printing failed.
+Future<bool> printTextDirect(
+  String printerName,
+  String text, {
+  ReceiptPaperSize paperSize = ReceiptPaperSize.threeInch,
+  String jobName = 'Ticket',
+  PrinterLoader printerLoader = _listSystemPrinters,
+}) async {
+  try {
+    final printers = await printerLoader();
+    final printer = printers.where((p) => p.name == printerName).firstOrNull;
+    if (printer == null) return false;
+    final bytes = await buildTextReceiptPdf(text, paperSize: paperSize);
+    return await Future.value(
+      Printing.directPrintPdf(
+        printer: printer,
+        onLayout: (_) async => bytes,
+        name: jobName,
+        format: paperSize.pageFormat,
+        usePrinterSettings: true,
+      ),
+    ).timeout(const Duration(seconds: 15));
+  } catch (error) {
+    debugPrint('Direct print to $printerName failed: $error');
+    return false;
+  }
+}
+
+/// Names of the printers on this computer (empty where they cannot be
+/// listed, e.g. Android).
+Future<List<String>> listPrinterNames() async {
+  try {
+    return [for (final p in await _listSystemPrinters()) p.name];
+  } catch (_) {
+    return const [];
+  }
 }
 
 class _ReceiptPrintDialog extends StatefulWidget {
@@ -76,11 +204,15 @@ class _ReceiptPrintDialog extends StatefulWidget {
     required this.logo,
     required this.paperSize,
     required this.printerLoader,
+    this.qrData,
+    this.qrCaption,
   });
 
   final String title;
   final String receipt;
   final Uint8List? logo;
+  final String? qrData;
+  final String? qrCaption;
   final ReceiptPaperSize paperSize;
   final PrinterLoader printerLoader;
 
@@ -125,50 +257,13 @@ class _ReceiptPrintDialogState extends State<_ReceiptPrintDialog> {
     }
   }
 
-  Future<List<int>> _buildPdf(PdfPageFormat format) async {
-    final doc = pw.Document();
-    final logo = widget.logo;
-    pw.MemoryImage? logoImage;
-    if (logo != null) {
-      try {
-        logoImage = pw.MemoryImage(logo);
-      } catch (_) {
-        logoImage = null;
-      }
-    }
-    // Printer drivers handle a fixed page height better than the unbounded roll format.
-    final lines = '\n'.allMatches(widget.receipt).length + 1;
-    final height = lines * 11.0 + (logoImage != null ? 76 : 0) + 48;
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat(widget.paperSize.printableWidth, height),
-        margin: pw.EdgeInsets.symmetric(
-          horizontal: widget.paperSize.horizontalMargin,
-          vertical: 16,
-        ),
-        build: (_) => pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            if (logoImage != null)
-              pw.Center(
-                child: pw.Padding(
-                  padding: const pw.EdgeInsets.only(bottom: 8),
-                  child: pw.Image(logoImage, height: 60),
-                ),
-              ),
-            pw.Text(
-              widget.receipt,
-              style: pw.TextStyle(
-                font: pw.Font.courierBold(),
-                fontSize: widget.paperSize.fontSize,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    return doc.save();
-  }
+  Future<List<int>> _buildPdf(PdfPageFormat format) => buildTextReceiptPdf(
+    widget.receipt,
+    paperSize: widget.paperSize,
+    logo: widget.logo,
+    qrData: widget.qrData,
+    qrCaption: widget.qrCaption,
+  );
 
   Future<void> _print() async {
     final printer = _selected;

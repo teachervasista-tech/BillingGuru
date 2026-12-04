@@ -216,6 +216,7 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     String? imagePath,
     int costPriceCents = 0,
     ProductGstFields? gst,
+    bool trackStock = true,
   }) async {
     final repository = ref.read(productRepositoryProvider);
 
@@ -234,6 +235,7 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       gstRateBp: gst?.rateBp ?? taxRate * 100,
       cessRateBp: gst?.cessBp ?? 0,
       priceIncludesTax: gst?.priceIncludesTax ?? true,
+      trackStock: trackStock,
     );
 
     try {
@@ -258,6 +260,7 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     String? imagePath,
     int? costPriceCents,
     ProductGstFields? gst,
+    bool? trackStock,
   }) async {
     final repository = ref.read(productRepositoryProvider);
 
@@ -276,6 +279,7 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       gstRateBp: gst?.rateBp ?? taxRate * 100,
       cessRateBp: gst?.cessBp,
       priceIncludesTax: gst?.priceIncludesTax,
+      trackStock: trackStock,
     );
 
     try {

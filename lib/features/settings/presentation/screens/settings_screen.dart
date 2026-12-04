@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../orders/presentation/restaurant_settings_tab.dart';
 import '../../../expenses/presentation/widgets/expense_categories_tab.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../../../auth/presentation/widgets/users_settings_tab.dart';
@@ -169,6 +170,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         ProductCategoriesTab(),
         Permission.manageCategories,
       ),
+      if (features.restaurantEnabled)
+        const SettingsTab(
+          'Restaurant',
+          Icons.table_restaurant_outlined,
+          RestaurantSettingsTab(),
+          Permission.manageCategories,
+        ),
       if (features.expensesEnabled)
         const SettingsTab(
           'Expense categories',

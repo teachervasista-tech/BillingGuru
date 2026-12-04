@@ -20,7 +20,6 @@ enum PaymentMethod {
   }
 
   /// Label for a stored method name, including `split`.
-  static String labelOf(String? value) => value == splitValue
-      ? 'Split'
-      : tryParse(value)?.label ?? (value ?? '');
+  static String labelOf(String? value) =>
+      value == splitValue ? 'Split' : tryParse(value)?.label ?? (value ?? '');
 }

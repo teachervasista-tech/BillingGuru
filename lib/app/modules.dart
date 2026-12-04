@@ -10,6 +10,8 @@ import '../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../features/expenses/presentation/screens/expenses_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
 import '../features/inventory/presentation/screens/inventory_screen.dart';
+import '../features/orders/presentation/kitchen_screen.dart';
+import '../features/orders/presentation/orders_screen.dart';
 import '../features/products/presentation/screens/products_screen.dart';
 import '../features/reconciliation/presentation/payments_screen.dart';
 import '../features/sales/presentation/screens/sales_history_screen.dart';
@@ -111,6 +113,26 @@ final List<AppModule> appModules = [
         builder: (_, _) => const CheckoutScreen(),
       ),
     ],
+  ),
+  AppModule(
+    id: 'orders',
+    label: 'Orders',
+    route: '/orders',
+    featureKey: AppFeatures.orders,
+    permission: Permission.operate,
+    icon: const Icon(Icons.table_restaurant_outlined),
+    selectedIcon: const Icon(Icons.table_restaurant),
+    builder: (_, _) => const OrdersScreen(),
+  ),
+  AppModule(
+    id: 'kitchen',
+    label: 'Kitchen',
+    route: '/kitchen',
+    featureKey: AppFeatures.kitchen,
+    permission: Permission.operate,
+    icon: const Icon(Icons.soup_kitchen_outlined),
+    selectedIcon: const Icon(Icons.soup_kitchen),
+    builder: (_, _) => const KitchenScreen(),
   ),
   AppModule(
     id: 'products',

@@ -9,6 +9,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../../core/currency/currency_formatter.dart';
 import '../../../../core/currency/currency_provider.dart';
+import '../../../orders/presentation/widgets/active_order_bar.dart';
 import '../../../products/presentation/widgets/product_category_pane.dart';
 import '../../../products/presentation/widgets/product_search_field.dart';
 import '../../../products/presentation/view_models/product_view_model.dart';
@@ -239,25 +240,31 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       // Phones upright: products full width, the cart opens from a bar at
       // the bottom. Sideways phones and wider screens: categories, products
       // and the cart side by side in three columns.
-      body: _useCartBar(context)
-          ? const _ProductsPanel()
-          : Row(
-              children: [
-                if (!_isSidewaysPhone(context))
-                  const VerticalDivider(width: 1, thickness: 1),
-                const Expanded(flex: 7, child: _ProductsPanel()),
-                const VerticalDivider(width: 1, thickness: 1),
-                if (_isSidewaysPhone(context))
-                  SizedBox(
-                    width: 300,
-                    child: _CartPanel(cart: cart, dense: true),
-                  )
-                else
-                  Expanded(flex: 3, child: _CartPanel(cart: cart)),
-              ],
-            ),
+      body: Column(
+        children: [
+          const ActiveOrderBar(),
+          Expanded(child: _body(context, cart)),
+        ],
+      ),
       bottomNavigationBar: _useCartBar(context) ? const _CartBar() : null,
     );
+  }
+
+  Widget _body(BuildContext context, List<CartItem> cart) {
+    return _useCartBar(context)
+        ? const _ProductsPanel()
+        : Row(
+            children: [
+              if (!_isSidewaysPhone(context))
+                const VerticalDivider(width: 1, thickness: 1),
+              const Expanded(flex: 7, child: _ProductsPanel()),
+              const VerticalDivider(width: 1, thickness: 1),
+              if (_isSidewaysPhone(context))
+                SizedBox(width: 300, child: _CartPanel(cart: cart, dense: true))
+              else
+                Expanded(flex: 3, child: _CartPanel(cart: cart)),
+            ],
+          );
   }
 }
 

@@ -33,7 +33,10 @@ class UpiQrCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            Text('Scan to pay $amountLabel', style: theme.textTheme.titleMedium),
+            Text(
+              'Scan to pay $amountLabel',
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 12),
             Container(
               color: Colors.white,
