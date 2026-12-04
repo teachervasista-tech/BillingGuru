@@ -271,7 +271,7 @@ class _StockAdjustmentDialogState extends State<StockAdjustmentDialog> {
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Paid by'),
                       items: [
-                        for (final method in PaymentMethod.values)
+                        for (final method in PaymentMethod.tillMethods)
                           DropdownMenuItem(
                             value: method,
                             child: Text(method.label),

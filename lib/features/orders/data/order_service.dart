@@ -5,6 +5,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/row_reader.dart';
 import '../../../core/sync/sync_change.dart';
 import '../../../core/sync/sync_outbox.dart';
+import '../../channels/domain/sales_channel.dart';
 import '../domain/restaurant.dart';
 
 /// A dish as it stands in the cart, to save on an order.
@@ -253,6 +254,11 @@ class OrderService {
     String? customerName,
     int covers = 0,
     String? userId,
+    SalesChannel? channel,
+    String? externalOrderId,
+    String? upstreamId,
+    ChannelOrderStatus? channelStatus,
+    String? notes,
   }) async {
     final db = await database.database;
     final id = _uuid.v4();
@@ -270,6 +276,14 @@ class OrderService {
             : customerName!.trim(),
         'status': OrderStatus.open.name,
         'user_id': userId,
+        'notes': notes,
+        'channel_id': channel?.id,
+        'channel_name': channel?.name,
+        'external_order_id': (externalOrderId?.trim().isEmpty ?? true)
+            ? null
+            : externalOrderId!.trim(),
+        'upstream_id': upstreamId,
+        'channel_status': channelStatus?.dbValue,
         'created_at': now.toIso8601String(),
         'updated_at': now.toIso8601String(),
       });
@@ -431,6 +445,25 @@ class OrderService {
       await _recordOrder(txn, orderId, kotIds: ids);
     });
     return _kots(db, ids);
+  }
+
+  Future<void> setChannelStatus(
+    String orderId,
+    ChannelOrderStatus status,
+  ) async {
+    final db = await database.database;
+    await db.transaction((txn) async {
+      await txn.update(
+        'orders',
+        {
+          'channel_status': status.dbValue,
+          'updated_at': _now().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [orderId],
+      );
+      await _recordOrder(txn, orderId);
+    });
   }
 
   /// Moves an open order to another table.

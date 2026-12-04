@@ -6,6 +6,7 @@ import '../../core/config/app_platform.dart';
 import '../../core/settings/app_settings_provider.dart';
 import '../../features/auth/presentation/auth_providers.dart';
 import '../../features/auth/presentation/widgets/user_dialogs.dart';
+import '../../features/channels/presentation/channel_providers.dart';
 import '../modules.dart';
 import '../widgets/responsive.dart';
 
@@ -21,6 +22,11 @@ class AppNavigationShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final features = ref.watch(appFeaturesProvider);
     final user = ref.watch(currentUserProvider);
+    // Online orders from a connector arrive while any screen is open (PC
+    // with the Orders module only; nothing runs until a connector is set).
+    if (features.ordersEnabled && user != null) {
+      ref.watch(channelPollerProvider);
+    }
     final items = [
       for (final module in appModules)
         if (module.showInNavigation && module.isAvailable(features, user))

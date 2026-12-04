@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/navigation/app_navigation_shell.dart';
+import '../../../core/settings/app_settings_provider.dart';
+import '../../../core/sync/sync_outbox.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../channels/presentation/payouts_tab.dart';
 import 'day_close_tab.dart';
 import 'reconciliation_tab.dart';
 
@@ -25,6 +28,15 @@ class PaymentsScreen extends ConsumerWidget {
           label: 'Reconciliation',
           icon: Icons.fact_check_outlined,
           child: const ReconciliationTab(),
+        ),
+      // Zomato / Swiggy payouts, on the PC (the payout files are there).
+      if (canReconcile &&
+          ref.watch(appFeaturesProvider).ordersEnabled &&
+          !SyncOutbox.enabled)
+        (
+          label: 'Online payouts',
+          icon: Icons.delivery_dining,
+          child: const PayoutsTab(),
         ),
     ];
     return DefaultTabController(

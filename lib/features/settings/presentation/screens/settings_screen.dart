@@ -300,7 +300,7 @@ class _PaymentOptionsTab extends ConsumerWidget {
                   initialValue: method,
                   decoration: const InputDecoration(labelText: 'Recorded as'),
                   items: [
-                    for (final value in PaymentMethod.values)
+                    for (final value in PaymentMethod.tillMethods)
                       DropdownMenuItem(value: value, child: Text(value.label)),
                   ],
                   onChanged: (value) {

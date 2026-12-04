@@ -1,3 +1,4 @@
+import '../../channels/domain/sales_channel.dart';
 import 'payment.dart';
 import 'sale_item.dart';
 import 'sale_payment.dart';
@@ -68,6 +69,7 @@ class Sale {
     this.userId,
     this.gst,
     this.payments = const [],
+    this.channel,
   });
 
   final String id;
@@ -99,4 +101,7 @@ class Sale {
   final List<SalePayment> payments;
 
   bool get isSplit => payments.length > 1;
+
+  /// Online orders: the app and its order number.
+  final BillChannel? channel;
 }

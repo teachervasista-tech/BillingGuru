@@ -73,11 +73,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final tendered = option.method == PaymentMethod.cash
         ? _parseMoney(_tendered.text)
         : null;
+    final online = option.method == PaymentMethod.online
+        ? ref.read(billChannelProvider)
+        : null;
     return PaymentEntry(
       method: option.method,
       amountCents: amount,
-      optionName: option.name,
-      reference: option.method == PaymentMethod.cash ? null : _reference.text,
+      optionName: online?.channel.name ?? option.name,
+      reference: online != null
+          ? online.externalOrderId
+          : (option.method == PaymentMethod.cash ? null : _reference.text),
       tenderedCents: tendered != null && tendered >= amount ? tendered : null,
     );
   }
@@ -308,7 +313,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final totals = ref.watch(billTotalsProvider);
     final gstEnabled = ref.watch(appSettingsProvider).gst.enabled;
     final checkoutState = ref.watch(checkoutViewModelProvider);
-    final paymentOptions = ref.watch(paymentOptionsProvider);
+    // Online orders are paid by their app (later, less its commission).
+    final online = ref.watch(billChannelProvider);
+    final paymentOptions = online == null
+        ? ref.watch(paymentOptionsProvider)
+        : [
+            PaymentOption(
+              id: 'online',
+              name:
+                  'Paid through ${online.channel.name}'
+                  '${online.externalOrderId == null ? '' : ' (order ${online.externalOrderId})'}',
+              method: PaymentMethod.online,
+            ),
+          ];
     final selectedOption = _selectedOption(paymentOptions);
     final checkoutDateTime = DateFormat('dd MMM yyyy, HH:mm')
         .format(DateTime.now());
@@ -458,7 +475,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  if (selectedOption != null && cart.isNotEmpty)
+                  if (selectedOption != null &&
+                      cart.isNotEmpty &&
+                      selectedOption.method != PaymentMethod.online)
                     _tenderSection(context, selectedOption, totals.totalCents),
                   const SizedBox(height: 16),
                   FilledButton.icon(

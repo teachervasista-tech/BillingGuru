@@ -102,6 +102,15 @@ class CheckoutRepository {
           'supply_type': gst.interState ? 'inter' : 'intra',
           'round_off_cents': gst.roundOffCents,
         },
+        if (sale.channel case final online?) ...{
+          'channel_id': online.channel.id,
+          'channel_name': online.channel.name,
+          'external_order_id': online.externalOrderId,
+          'eco_gstin': online.channel.ecoGstin.isEmpty
+              ? null
+              : online.channel.ecoGstin,
+          'eco_pays_gst': online.channel.ecoPaysGst ? 1 : 0,
+        },
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
       for (final item in sale.items) {

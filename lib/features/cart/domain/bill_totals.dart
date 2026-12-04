@@ -23,16 +23,19 @@ class BillTotals {
   static const empty = BillTotals(subtotalCents: 0, taxCents: 0, totalCents: 0);
 
   /// [legacyRatePercent] is the single shop-wide rate used when GST billing
-  /// is off: tax is added on top of the subtotal.
+  /// is off: tax is added on top of the subtotal. [taxPaidByOperator]: an
+  /// online order whose app charges and pays the GST (no tax on the bill).
   static BillTotals of(
     List<CartItem> cart, {
     required GstSettings gst,
     required int legacyRatePercent,
     String? buyerGstin,
+    bool taxPaidByOperator = false,
   }) {
     if (!gst.enabled) {
       final subtotal = cart.fold<int>(0, (sum, item) => sum + item.totalCents);
-      final tax = subtotal * legacyRatePercent ~/ 100;
+      // An ordering app that collects the tax itself: none on this bill.
+      final tax = taxPaidByOperator ? 0 : subtotal * legacyRatePercent ~/ 100;
       return BillTotals(
         subtotalCents: subtotal,
         taxCents: tax,
@@ -56,6 +59,7 @@ class BillTotals {
       ),
       composition: gst.isComposition,
       roundOff: gst.roundOff,
+      taxPaidByOperator: taxPaidByOperator,
     );
     return BillTotals(
       subtotalCents: bill.taxableCents,

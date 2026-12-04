@@ -85,7 +85,8 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
         )
         .join('|');
     return '$items#${ref.read(selectedCustomerProvider)?.id ?? ''}'
-        '#${ref.read(buyerGstinProvider) ?? ''}';
+        '#${ref.read(buyerGstinProvider) ?? ''}'
+        '#${ref.read(billChannelProvider)?.channel.id ?? ''}';
   }
 
   /// Saves the cart as a sale the first time it is called for a given cart
@@ -184,17 +185,30 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
     final saleId = _uuid.v4();
     final buyerGstin = ref.read(buyerGstinProvider);
     final customer = ref.read(selectedCustomerProvider);
+    final online = ref.read(billChannelProvider);
     final totals = BillTotals.of(
       cart,
       gst: gstSettings,
       legacyRatePercent: ref.read(defaultTaxRateProvider),
       buyerGstin: buyerGstin,
+      taxPaidByOperator: online?.channel.ecoPaysGst ?? false,
     );
     final gstLines = totals.gst?.lines;
 
     final entries =
         payments ??
-        [PaymentEntry(method: paymentMethod, amountCents: totals.totalCents)];
+        [
+          if (online != null)
+            // The app pays the shop later, less its commission.
+            PaymentEntry(
+              method: PaymentMethod.online,
+              amountCents: totals.totalCents,
+              optionName: online.channel.name,
+              reference: online.externalOrderId,
+            )
+          else
+            PaymentEntry(method: paymentMethod, amountCents: totals.totalCents),
+        ];
     final paid = entries.fold<int>(0, (sum, e) => sum + e.amountCents);
     if (paid != totals.totalCents) {
       throw StateError('The payments do not add up to the bill total.');
@@ -252,6 +266,7 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
           ? entries.single.method
           : paymentMethod,
       payments: salePayments,
+      channel: online,
       createdAt: now,
       syncStatus: 'pending',
       customerId: customer?.id,

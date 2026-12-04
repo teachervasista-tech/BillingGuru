@@ -153,8 +153,13 @@ abstract final class SyncCatalog {
   /// category name, short code or barcode) give way to the PC's.
   static Future<void> apply(DatabaseExecutor txn, CatalogPull pull) async {
     for (final dead in pull.tombstones) {
-      // Recipe lines are replaced whole when a recipe is saved.
-      if (dead.table == 'product_categories' || dead.table == 'recipe_lines') {
+      // Recipe lines are replaced whole when a recipe is saved; an app
+      // price set back to the shop price is deleted.
+      if (const {
+        'product_categories',
+        'recipe_lines',
+        'channel_prices',
+      }.contains(dead.table)) {
         await txn.delete(dead.table, where: 'id = ?', whereArgs: [dead.id]);
       }
     }

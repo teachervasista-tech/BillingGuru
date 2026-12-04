@@ -1,4 +1,7 @@
 import 'package:billing_guru/core/database/app_database.dart';
+import 'package:billing_guru/features/cart/presentation/view_models/cart_view_model.dart';
+import 'package:billing_guru/features/channels/connectors/channel_connector.dart';
+import 'package:billing_guru/features/channels/data/channel_inbox.dart';
 import 'package:billing_guru/features/orders/data/order_service.dart';
 import 'package:billing_guru/features/orders/domain/restaurant.dart';
 import 'package:billing_guru/features/orders/presentation/kitchen_screen.dart';
@@ -133,6 +136,69 @@ void main() {
     expect(find.text('New (0)'), findsOneWidget);
 
     // Stop the refresh timer before the test ends.
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('an online order typed in opens the PoS with its app', (
+    tester,
+  ) async {
+    final (database, container) = await setup(tester);
+    final service = OrderService(database: database);
+    final inbox = ChannelInbox(database: database, orders: service);
+    await tester.runAsync(
+      () => inbox.ingest(
+        ExternalOrder(
+          channelId: 'swiggy',
+          externalOrderId: 'SW-9',
+          upstreamId: 'u9',
+          placedAt: DateTime.now(),
+          lines: const [
+            ExternalOrderLine(
+              merchantRef: 'Test-001',
+              name: 'Coffee',
+              quantity: 1,
+              unitPriceCents: 1500,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final router = GoRouter(
+      initialLocation: '/orders',
+      routes: [
+        GoRoute(path: '/orders', builder: (_, _) => const OrdersScreen()),
+        GoRoute(
+          path: '/pos',
+          builder: (_, _) => const Scaffold(body: Text('PoS screen')),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await settle(tester);
+
+    // The connector's order waits to be accepted.
+    expect(find.byKey(const Key('incomingOrdersPanel')), findsOneWidget);
+    expect(find.text('Swiggy #SW-9'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('newOnlineOrderButton')));
+    await settle(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('channelChip-zomato')));
+    await tester.enterText(find.byKey(const Key('externalOrderField')), '5821');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('startOnlineOrderButton')));
+    await settle(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('PoS screen'), findsOneWidget);
+    final active = container.read(activeOrderProvider);
+    expect(active?.label, 'Zomato #5821');
+    expect(container.read(billChannelProvider)?.channel.id, 'zomato');
     await tester.pumpWidget(const SizedBox());
   });
 }

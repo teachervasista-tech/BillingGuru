@@ -20,6 +20,7 @@ class Gstr1Report {
     required this.hsnB2c,
     required this.docs,
     required this.totals,
+    this.eco = const [],
   });
 
   /// First day of the month covered.
@@ -31,6 +32,9 @@ class Gstr1Report {
   final List<List<Object?>> hsnB2c;
   final List<List<Object?>> docs;
   final Gstr1Totals totals;
+
+  /// Table 14: food sold through apps that pay its GST (section 9(5)).
+  final List<List<Object?>> eco;
 
   static const b2bHeader = [
     'GSTIN/UIN of Recipient',
@@ -84,6 +88,17 @@ class Gstr1Report {
     'State/UT Tax Amount',
     'Cess Amount',
   ];
+  static const ecoHeader = [
+    'Nature of Supply',
+    'GSTIN of E-Commerce Operator',
+    'E-Commerce Operator Name',
+    'Net value of supplies',
+    'Integrated tax',
+    'Central tax',
+    'State/UT tax',
+    'Cess',
+  ];
+  static const ecoNature = 'Liable to pay tax u/s 9(5)';
   static const docsHeader = [
     'Nature of Document',
     'Sr. No. From',
@@ -106,6 +121,7 @@ class Gstr1Report {
     add('hsn_b2b.csv', hsnHeader, hsnB2b);
     add('hsn_b2c.csv', hsnHeader, hsnB2c);
     add('docs.csv', docsHeader, docs);
+    if (eco.isNotEmpty) add('eco_9_5.csv', ecoHeader, eco);
     return ZipEncoder().encode(archive);
   }
 
@@ -132,6 +148,7 @@ class Gstr1Totals {
     this.sgstCents = 0,
     this.igstCents = 0,
     this.cessCents = 0,
+    this.ecoTaxableCents = 0,
   });
 
   final int invoices;
@@ -144,6 +161,9 @@ class Gstr1Totals {
   final int sgstCents;
   final int igstCents;
   final int cessCents;
+
+  /// Of [taxableCents]: sold through apps that pay the GST (no tax here).
+  final int ecoTaxableCents;
 
   int get taxCents => cgstCents + sgstCents + igstCents + cessCents;
 }
@@ -204,7 +224,8 @@ class Gstr1Service {
     // Invoices issued this month (voided ones only count as cancelled).
     final sales = await db.rawQuery('''
       SELECT id, invoice_number, created_at, total_cents, status, buyer_gstin,
-             buyer_name, place_of_supply, supply_type
+             buyer_name, place_of_supply, supply_type, eco_pays_gst,
+             eco_gstin, channel_name
       FROM sales
       WHERE document_type = 'tax_invoice'
         AND created_at >= ? AND created_at < ?
@@ -230,6 +251,7 @@ class Gstr1Service {
              si.gst_rate_bp, si.hsn_sac, si.taxable_cents, si.cgst_cents,
              si.sgst_cents, si.igst_cents, si.cess_cents,
              s.buyer_gstin, s.buyer_name, s.place_of_supply,
+             s.eco_pays_gst, s.eco_gstin, s.channel_name,
              p.name AS product_name
       FROM sale_returns r
       INNER JOIN sale_return_items ri ON ri.return_id = r.id
@@ -246,6 +268,8 @@ class Gstr1Service {
     final hsnB2b = <String, _Acc>{};
     final hsnB2c = <String, _Acc>{};
     final hsnNames = <String, String>{};
+    // Table 14 (9(5)): app GSTIN | app name.
+    final eco = <String, _Acc>{};
     final total = _Acc();
     var invoices = 0;
     var cancelled = 0;
@@ -258,6 +282,9 @@ class Gstr1Service {
       invoices++;
       final saleItems = itemsBySale[sale.stringOf('id')] ?? const [];
       final buyer = sale.stringOrNull('buyer_gstin');
+      final ecoKey = sale.intOf('eco_pays_gst') == 1
+          ? '${sale.stringOf('eco_gstin')}|${sale.stringOf('channel_name')}'
+          : null;
       final byRate = <int, _Acc>{};
       for (final item in saleItems) {
         final rate = item.intOf('gst_rate_bp');
@@ -285,7 +312,9 @@ class Gstr1Service {
         final key = '$hsn|$rate';
         hsnNames.putIfAbsent(key, () => item.stringOf('product_name'));
         into((buyer != null ? hsnB2b : hsnB2c).putIfAbsent(key, _Acc.new));
-        if (buyer == null) {
+        if (ecoKey != null) {
+          into(eco.putIfAbsent(ecoKey, _Acc.new));
+        } else if (buyer == null) {
           into(
             b2cs.putIfAbsent(
               '${sale.stringOf('place_of_supply')}|$rate',
@@ -349,7 +378,14 @@ class Gstr1Service {
       final hsnKey = '${line.stringOf('hsn_sac')}|$rate';
       hsnNames.putIfAbsent(hsnKey, () => line.stringOf('product_name'));
       from((buyer != null ? hsnB2b : hsnB2c).putIfAbsent(hsnKey, _Acc.new));
-      if (buyer == null) {
+      if (line.intOf('eco_pays_gst') == 1) {
+        from(
+          eco.putIfAbsent(
+            '${line.stringOf('eco_gstin')}|${line.stringOf('channel_name')}',
+            _Acc.new,
+          ),
+        );
+      } else if (buyer == null) {
         from(
           b2cs.putIfAbsent(
             '${line.stringOf('place_of_supply')}|$rate',
@@ -446,8 +482,29 @@ class Gstr1Service {
       WHERE credit_note_number IS NOT NULL AND created_at >= ? AND created_at < ?
     ''', range);
 
+    final ecoKeys = eco.keys.toList()..sort();
+    final ecoRows = [
+      for (final key in ecoKeys)
+        if (eco[key]!.taxable != 0)
+          () {
+            final [gstin, name] = key.split('|');
+            final acc = eco[key]!;
+            return <Object?>[
+              Gstr1Report.ecoNature,
+              gstin,
+              name,
+              _amount(acc.taxable),
+              _amount(acc.igst),
+              _amount(acc.cgst),
+              _amount(acc.sgst),
+              _amount(acc.cess),
+            ];
+          }(),
+    ];
+
     return Gstr1Report(
       month: start,
+      eco: ecoRows,
       b2b: b2b,
       b2cs: b2csRows,
       cdnr: cdnr,
@@ -463,6 +520,7 @@ class Gstr1Service {
         sgstCents: total.sgst,
         igstCents: total.igst,
         cessCents: total.cess,
+        ecoTaxableCents: eco.values.fold(0, (s, a) => s + a.taxable),
       ),
     );
   }

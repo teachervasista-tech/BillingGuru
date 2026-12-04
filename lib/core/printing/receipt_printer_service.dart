@@ -199,6 +199,24 @@ class ReceiptFormatter {
     if (customer != null && customer.isNotEmpty) {
       receipt.writeln(wrap('Customer: $customer', width).join('\n'));
     }
+    if (sale.channel case final online?) {
+      final app = online.channel.name;
+      final orderNo = online.externalOrderId;
+      receipt.writeln(
+        wrap(
+          '$app order${orderNo == null ? '' : ' $orderNo'}',
+          width,
+        ).join('\n'),
+      );
+      if (online.channel.ecoPaysGst) {
+        receipt.writeln(
+          wrap(
+            'GST on this order is paid by $app (sec. 9(5)).',
+            width,
+          ).join('\n'),
+        );
+      }
+    }
     if (gst != null) {
       if (gst.buyerGstin case final buyer?) {
         receipt.writeln(wrap('Buyer GSTIN: $buyer', width).join('\n'));

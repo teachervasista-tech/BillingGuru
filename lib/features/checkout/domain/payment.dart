@@ -2,11 +2,21 @@ enum PaymentMethod {
   cash('Cash'),
   card('Card'),
   upi('UPI'),
-  digital('Digital / bank');
+  digital('Digital / bank'),
+
+  /// Paid through Zomato, Swiggy or another ordering app, which pays the
+  /// shop later (see Payments → Online payouts).
+  online('Online app');
 
   const PaymentMethod(this.label);
 
   final String label;
+
+  /// Methods a cashier can take or a shop can pay with.
+  static List<PaymentMethod> get tillMethods => [
+    for (final m in values)
+      if (m != online) m,
+  ];
 
   /// Value stored in `sales.payment_method` when a bill was paid with more
   /// than one tender.

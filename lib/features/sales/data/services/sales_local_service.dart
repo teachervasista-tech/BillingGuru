@@ -8,6 +8,7 @@ import '../../../../core/database/row_reader.dart';
 import '../../../../core/sync/sync_change.dart';
 import '../../../../core/sync/sync_outbox.dart';
 import '../../../../core/tax/gst.dart';
+import '../../../channels/domain/sales_channel.dart';
 import '../../../checkout/data/document_numbers.dart';
 import '../../../checkout/domain/sale.dart';
 import '../../../checkout/domain/payment.dart';
@@ -498,6 +499,17 @@ class SalesLocalService {
       sellerName: map.stringOrNull('seller_name'),
       gst: saleGstFromRow(map),
       splitTotals: splitTotals ?? const {},
+      channel: map.stringOrNull('channel_id') == null
+          ? null
+          : BillChannel(
+              channel: SalesChannel(
+                id: map.stringOf('channel_id'),
+                name: map.stringOf('channel_name', map.stringOf('channel_id')),
+                ecoGstin: map.stringOf('eco_gstin'),
+                ecoPaysGst: map.intOf('eco_pays_gst') == 1,
+              ),
+              externalOrderId: map.stringOrNull('external_order_id'),
+            ),
     );
   }
 }

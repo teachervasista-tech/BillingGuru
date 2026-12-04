@@ -630,6 +630,28 @@ ingredient's cost changes on receiving stock.
 deleted lines go down as tombstones. Ingredient stock changes from sales and
 voids go up as deltas with the sale. Dish cost changes go up as sets.
 
+## Schema v14: online ordering apps (4.0.0)
+
+Added by `_v14Channels`.
+
+| Table / column | Purpose |
+|----------------|---------|
+| `sales_channels` | Ordering apps. `zomato` and `swiggy` are created by the migration. `commission_bp`, `fee_cents`, `fee_gst_bp` (default 1800), `tds_bp` (default 10), `tcs_bp`, `eco_gstin`, `eco_pays_gst` (1 = section 9(5), no GST on the shop's bill), `payout_days`, `sort_order`, `is_active` |
+| `channel_prices` | `id` = `<channel>\|<product>`. `price_cents` (NULL = shop price) and `is_available` per dish per app. A row exists only when the dish differs from the shop |
+| `channel_payouts` | Imported payout report lines: `channel_id`, `external_order_id`, `paid_on`, `gross_cents`, `net_cents`, `reference` (UTR), `file_name`, `fingerprint` (UNIQUE, so files import once). PC only, not synced |
+| `orders.channel_id`, `channel_name`, `external_order_id` | Online orders: the app and its order number |
+| `orders.upstream_id`, `channel_status` | Connector orders: the aggregator's id, and `new` / `accepted` / `rejected` / `ready` |
+| `sales.channel_id`, `channel_name`, `external_order_id`, `eco_gstin`, `eco_pays_gst` | Online bills. Payout matching uses (`channel_id`, `external_order_id`); GSTR-1 table 14 uses `eco_pays_gst` and `eco_gstin` |
+
+The `online` payment method (`sale_payments.method`) is the app paying for
+the order. `reference` holds the app's order number.
+
+**Sync.** `sales_channels` and `channel_prices` have `sync_rev` triggers and
+go down to phones. App prices set back to the shop price go down as
+tombstones. The new `orders` and `sales` columns go up with the rows.
+Connector settings (`channels.connector.*` in `app_settings`) stay on the
+PC.
+
 ## Migration Strategy
 
 Database versions managed in initialization:

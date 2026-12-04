@@ -304,6 +304,7 @@ class SalesTotalsStrip extends ConsumerWidget {
     PaymentMethod.card: Icons.credit_card,
     PaymentMethod.upi: Icons.qr_code_scanner,
     PaymentMethod.digital: Icons.qr_code_2,
+    PaymentMethod.online: Icons.delivery_dining,
   };
 
   @override

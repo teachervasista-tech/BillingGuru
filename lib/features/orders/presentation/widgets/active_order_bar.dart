@@ -69,7 +69,8 @@ class ActiveOrderBar extends ConsumerWidget {
         money: money,
         width: paper.columns,
       ),
-      qrData: upi == null || totals.totalCents <= 0
+      // Online orders are paid through their app.
+      qrData: upi == null || totals.totalCents <= 0 || order.isOnline
           ? null
           : upiPaymentUri(
               upiId: upi.upiId,
@@ -77,7 +78,7 @@ class ActiveOrderBar extends ConsumerWidget {
               amountCents: totals.totalCents,
               note: order.label,
             ),
-      qrCaption: upi == null ? null : 'Scan to pay by UPI',
+      qrCaption: upi == null || order.isOnline ? null : 'Scan to pay by UPI',
       paperSize: paper,
     );
   }

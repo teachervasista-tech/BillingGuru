@@ -9,11 +9,11 @@ in phases. Each phase is added here when it lands.
 | 2 | UPI and card payments, split bills, day close, reconciliation | Done |
 | 3 | Orders, kitchen tickets (KOT) and kitchen display (Restaurant module) | Done |
 | 4 | Recipes, ingredient stock and food cost (Restaurant module) | Done |
-| 5 | Zomato and Swiggy orders (manual first, then a connector) | Planned |
+| 5 | Zomato and Swiggy orders (manual first, then a connector) | Done |
 
 ## Before you upgrade
 
-- **Database update (v10 to v13).** It runs by itself the first time 4.0.0 starts.
+- **Database update (v10 to v14).** It runs by itself the first time 4.0.0 starts.
   Make a backup first (Settings → Data → Back up now). A 4.0.0 backup cannot
   be restored into 3.x.
 - **Update the PC and the phones together.**
@@ -253,6 +253,73 @@ week. Ingredient costs are today's average cost prices.
 Sales and voids on a phone use up and restore ingredients the same way, and
 the stock changes reach the PC.
 
+### Zomato, Swiggy and other ordering apps
+
+These appear when the Orders module is on.
+
+**Set up the apps.** Settings → Restaurant → *Online ordering apps* lists
+Zomato and Swiggy. Add others with **+**. For each app, enter:
+
+- its commission (% of the food value) and any fixed fee per order;
+- GST on the commission (18%), TDS (0.1%) and TCS, if it deducts any;
+- how many days it takes to pay;
+- its GSTIN in your state.
+
+Rates start at zero, so set them before checking payouts.
+
+*The app pays the GST on food* is on by default. Restaurant food ordered
+through an app is taxed under section 9(5): the app collects the 5% GST from
+the customer and pays it, so the shop's bill carries no GST.
+
+**Prices on each app.** The app's menu → **Prices on this app** sets a dish's
+price on that app (blank = the shop price) and whether it can be ordered
+there. **Save menu file** writes a CSV with item codes, names, categories,
+prices, GST rates and availability, to upload to the app.
+
+**Taking an order.** On Orders, choose **New online order**, pick the app
+and type its order number. Add the dishes in the PoS; they are priced at the
+app's prices. Send to the kitchen as usual.
+
+At checkout the only choice is *Paid through Zomato* (or the other app). The
+bill records the app and the order number, and prints *GST on this order is
+paid by Zomato (sec. 9(5))*. Online bills show up in sales history as
+*Online app*.
+
+**GSTR-1.** Bills where the app pays the GST are left out of B2CS. They are
+listed in a new file, `eco_9_5.csv` (table 14), by app: its GSTIN, name and
+the net value of supplies. The GST card shows the total as *Via apps, GST
+paid by app*. Check the table 14 layout with your accountant before filing.
+
+**Online payouts.** Payments → **Online payouts** (on the PC) checks what
+each app paid:
+
+1. **Import payout report**: the CSV or Excel file the app sends. Choose the
+   app, then the columns with the order number and the amount paid. Most
+   reports are recognised by themselves. Importing the same file twice adds
+   nothing.
+2. Each online bill in the period shows the food value, what it should
+   bring after the app's deductions, and what was received:
+   - *Paid*: within ₹1 of the expected amount;
+   - *Paid less* or *Paid more*, with the difference;
+   - *Not due yet*, or *Not paid* once the app's payout days have passed.
+3. *Payouts without a bill* lists order numbers the app paid for that no
+   bill has. The order number was probably typed differently.
+
+**Receiving orders automatically (optional).** Settings → Restaurant →
+*Receive orders automatically* connects to UrbanPiper, which relays Zomato,
+Swiggy and others. It stays off until it is set up (see
+`docs/22-online-orders.md`). Once on:
+
+- the PC checks for new orders every 20 seconds and plays a sound;
+- new orders appear at the top of Orders with **Accept** and **Reject**;
+- Accept tells the app and sends the order to the kitchen;
+- **Food ready (tell app)** in the order's menu tells the app the food is
+  ready.
+
+Dishes are matched by their short code (the item code in the menu file).
+Dishes the app sends that the shop does not have are listed in the order
+notes.
+
 ## Not included
 
 - E-invoicing (IRN / e-invoice QR) and e-way bills.
@@ -264,3 +331,8 @@ the stock changes reach the PC.
 - Recipes inside recipes (a sauce made in bulk and used by several dishes),
   yield or trim percentages, and a supplier list. Units are pieces, grams
   and millilitres only.
+- Direct Zomato or Swiggy integration. Orders come through an aggregator
+  (UrbanPiper), and its connector has been built from its published
+  formats. Test it with your account before relying on it.
+- Pushing menus or prices to the apps from inside the app: save the menu
+  file and upload it.

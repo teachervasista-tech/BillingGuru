@@ -3,7 +3,10 @@ import '../../../core/database/row_reader.dart';
 enum OrderType {
   dineIn('dine_in', 'Dine-in'),
   takeaway('takeaway', 'Takeaway'),
-  delivery('delivery', 'Delivery');
+  delivery('delivery', 'Delivery'),
+
+  /// From Zomato, Swiggy or another app.
+  online('online', 'Online');
 
   const OrderType(this.dbValue, this.label);
 
@@ -21,6 +24,28 @@ enum OrderStatus {
 
   static OrderStatus parse(String? value) =>
       values.firstWhere((s) => s.name == value, orElse: () => open);
+}
+
+/// Where an online order stands with its app.
+enum ChannelOrderStatus {
+  /// Arrived through a connector; waiting for the cashier to accept it.
+  incoming('new'),
+  accepted('accepted'),
+  rejected('rejected'),
+
+  /// The app was told the food is ready.
+  ready('ready');
+
+  const ChannelOrderStatus(this.dbValue);
+
+  final String dbValue;
+
+  static ChannelOrderStatus? parse(String? value) {
+    for (final s in values) {
+      if (s.dbValue == value) return s;
+    }
+    return null;
+  }
 }
 
 /// Kitchen ticket progress. Only moves forward, except from the kitchen
@@ -154,6 +179,11 @@ class RestaurantOrder {
     this.totalCents = 0,
     this.lines = const [],
     this.deviceId,
+    this.channelId,
+    this.channelName,
+    this.externalOrderId,
+    this.upstreamId,
+    this.channelStatus,
   });
 
   final String id;
@@ -171,9 +201,22 @@ class RestaurantOrder {
   final List<OrderLine> lines;
   final String? deviceId;
 
-  /// `Table 4`, `Takeaway #12`, `Delivery #13 · Ravi`.
+  /// Online orders: the app, its order number, the connector's id for the
+  /// order and where it stands with the app.
+  final String? channelId;
+  final String? channelName;
+  final String? externalOrderId;
+  final String? upstreamId;
+  final ChannelOrderStatus? channelStatus;
+
+  bool get isOnline => channelId != null;
+
+  /// `Table 4`, `Takeaway #12`, `Delivery #13 · Ravi`, `Zomato #5821`.
   String get label => switch (type) {
     OrderType.dineIn => tableName ?? 'Table',
+    OrderType.online =>
+      '${channelName ?? 'Online'} #${externalOrderId ?? orderNumber}'
+          '${customerName == null || customerName!.isEmpty ? '' : ' · $customerName'}',
     _ =>
       '${type.label} #$orderNumber'
           '${customerName == null || customerName!.isEmpty ? '' : ' · $customerName'}',
@@ -199,6 +242,11 @@ class RestaurantOrder {
     totalCents: row.intOf('total_cents'),
     deviceId: row.stringOrNull('device_id'),
     lines: lines,
+    channelId: row.stringOrNull('channel_id'),
+    channelName: row.stringOrNull('channel_name'),
+    externalOrderId: row.stringOrNull('external_order_id'),
+    upstreamId: row.stringOrNull('upstream_id'),
+    channelStatus: ChannelOrderStatus.parse(row.stringOrNull('channel_status')),
   );
 }
 

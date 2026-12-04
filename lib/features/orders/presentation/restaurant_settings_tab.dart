@@ -7,6 +7,8 @@ import '../../../core/printing/receipt_printer_dialog.dart';
 import '../../../core/sync/sync_outbox.dart';
 import '../data/order_service.dart';
 import '../domain/restaurant.dart';
+import '../../../core/settings/app_settings_provider.dart';
+import '../../channels/presentation/channels_settings_section.dart';
 import 'order_providers.dart';
 
 final _printerNamesProvider = FutureProvider.autoDispose<List<String>>(
@@ -403,6 +405,10 @@ class RestaurantSettingsTab extends ConsumerWidget {
             ],
           ),
         ),
+        if (ref.watch(appFeaturesProvider).ordersEnabled) ...[
+          const SizedBox(height: 16),
+          ChannelsSettingsSection(readOnly: readOnly),
+        ],
       ],
     );
   }

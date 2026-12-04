@@ -10,6 +10,8 @@ import '../../../core/currency/currency_provider.dart';
 import '../../../core/printing/receipt_paper_size.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../../cart/presentation/view_models/cart_view_model.dart';
+import '../../channels/presentation/channel_providers.dart';
+import '../../channels/presentation/online_order_widgets.dart';
 import '../domain/restaurant.dart';
 import 'order_providers.dart';
 
@@ -121,6 +123,26 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     if (mounted) context.go('/pos');
   }
 
+  Future<void> _newOnlineOrder() async {
+    if (!await _cartMayBeReplaced()) return;
+    final channels = await ref
+        .read(channelServiceProvider)
+        .channels(activeOnly: true);
+    if (!mounted || channels.isEmpty) return;
+    final choice = await showNewOnlineOrderDialog(context, channels);
+    if (choice == null) return;
+    await ref
+        .read(activeOrderProvider.notifier)
+        .start(
+          type: OrderType.online,
+          customerName: choice.customer,
+          channel: choice.channel,
+          externalOrderId: choice.orderNumber,
+          userId: ref.read(currentUserProvider)?.id,
+        );
+    if (mounted) context.go('/pos');
+  }
+
   Future<String?> _askName(OrderType type) {
     final controller = TextEditingController();
     return showDialog<String>(
@@ -178,6 +200,10 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         );
         if (target == null) return;
         await service.moveToTable(order.id, target);
+      case 'ready':
+        await ref
+            .read(channelInboxProvider)
+            .markReady(order, ref.read(channelConnectorProvider));
       case 'cancel':
         if (!mounted) return;
         final ok = await showDialog<bool>(
@@ -228,7 +254,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     };
     final others = [
       for (final o in orders ?? const <RestaurantOrder>[])
-        if (o.tableId == null) o,
+        if (o.tableId == null && o.channelStatus != ChannelOrderStatus.incoming)
+          o,
     ];
     final areas = <String, List<DiningTable>>{};
     for (final t in tables) {
@@ -271,9 +298,16 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       icon: const Icon(Icons.delivery_dining),
                       label: const Text('New delivery'),
                     ),
+                    FilledButton.tonalIcon(
+                      key: const Key('newOnlineOrderButton'),
+                      onPressed: _newOnlineOrder,
+                      icon: const Icon(Icons.phone_iphone),
+                      label: const Text('New online order'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
+                const IncomingOrdersPanel(),
                 if (tables.isEmpty)
                   Text(
                     'No tables yet. Add them in Settings → Restaurant.',
@@ -309,23 +343,23 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                 ],
                 const SizedBox(height: 24),
                 Text(
-                  'Takeaway and delivery',
+                  'Takeaway, delivery and online',
                   style: theme.textTheme.titleMedium,
                 ),
                 if (others.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('No open takeaway or delivery orders.'),
+                    child: Text('No open takeaway, delivery or online orders.'),
                   ),
                 for (final order in others)
                   Card(
                     child: ListTile(
                       key: ValueKey('order-${order.id}'),
-                      leading: Icon(
-                        order.type == OrderType.delivery
-                            ? Icons.delivery_dining
-                            : Icons.takeout_dining,
-                      ),
+                      leading: Icon(switch (order.type) {
+                        OrderType.delivery => Icons.delivery_dining,
+                        OrderType.online => Icons.phone_iphone,
+                        _ => Icons.takeout_dining,
+                      }),
                       title: Text(order.label),
                       subtitle: Text(
                         '${order.lines.where((l) => l.quantity > 0).length} '
@@ -338,6 +372,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           Text(_money(order.totalCents)),
                           _OrderMenuButton(
                             onSelected: (action) => _orderMenu(order, action),
+                            canMove: !order.isOnline,
+                            canMarkReady:
+                                order.isOnline &&
+                                order.upstreamId != null &&
+                                order.channelStatus != ChannelOrderStatus.ready,
                           ),
                         ],
                       ),
@@ -358,17 +397,31 @@ String _minutes(DateTime since) {
 }
 
 class _OrderMenuButton extends StatelessWidget {
-  const _OrderMenuButton({required this.onSelected});
+  const _OrderMenuButton({
+    required this.onSelected,
+    this.canMove = true,
+    this.canMarkReady = false,
+  });
 
   final void Function(String action) onSelected;
+  final bool canMove;
+
+  /// Online orders from a connector: tell the app the food is ready.
+  final bool canMarkReady;
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     tooltip: 'Order actions',
     onSelected: onSelected,
-    itemBuilder: (_) => const [
-      PopupMenuItem(value: 'move', child: Text('Move to table')),
-      PopupMenuItem(value: 'cancel', child: Text('Cancel order')),
+    itemBuilder: (_) => [
+      if (canMarkReady)
+        const PopupMenuItem(
+          value: 'ready',
+          child: Text('Food ready (tell app)'),
+        ),
+      if (canMove)
+        const PopupMenuItem(value: 'move', child: Text('Move to table')),
+      const PopupMenuItem(value: 'cancel', child: Text('Cancel order')),
     ],
   );
 }

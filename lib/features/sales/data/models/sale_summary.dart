@@ -1,3 +1,4 @@
+import '../../../channels/domain/sales_channel.dart';
 import '../../../checkout/domain/payment.dart';
 import '../../../checkout/domain/sale.dart';
 import '../../../checkout/domain/sale_item.dart';
@@ -49,6 +50,7 @@ class SaleSummary {
     this.sellerName,
     this.gst,
     this.splitTotals = const {},
+    this.channel,
   });
 
   final String id;
@@ -73,6 +75,9 @@ class SaleSummary {
 
   /// Amount per method when the bill was split; empty otherwise.
   final Map<PaymentMethod, int> splitTotals;
+
+  /// Online orders: the app and its order number.
+  final BillChannel? channel;
 
   /// Readable payment, e.g. `UPI` or `Split (Cash, UPI)`.
   String get paymentLabel => splitTotals.isEmpty
@@ -100,5 +105,6 @@ class SaleSummary {
         customerName: customerName,
         gst: gst,
         payments: payments,
+        channel: channel,
       );
 }

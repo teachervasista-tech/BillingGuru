@@ -21,6 +21,7 @@ final Map<int, Migration> appMigrations = {
   11: _v11Payments,
   12: _v12Restaurant,
   13: _v13Recipes,
+  14: _v14Channels,
 };
 
 /// Tables the PC sends down to paired phones. Each carries a `sync_rev`
@@ -32,7 +33,11 @@ const syncedDownTables = [
   ..._v9SyncedTables,
   ..._v12SyncedTables,
   ..._v13SyncedTables,
+  ..._v14SyncedTables,
 ];
+
+/// Online ordering apps and their prices come from the PC.
+const _v14SyncedTables = ['sales_channels', 'channel_prices'];
 
 /// Recipes come from the PC.
 const _v13SyncedTables = ['recipe_lines'];
@@ -873,6 +878,106 @@ Future<void> _v12Restaurant(DatabaseExecutor db) async {
   );
 
   for (final table in _v12SyncedTables) {
+    await _addSyncTriggers(db, table);
+  }
+}
+
+// v13 -> v14: online orders (Zomato, Swiggy and others). The apps, what
+// they keep from each order, dish prices on each app; orders and sales
+// remember the app and its order number; imported payout reports.
+Future<void> _v14Channels(DatabaseExecutor db) async {
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS sales_channels (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      commission_bp INTEGER NOT NULL DEFAULT 0,
+      fee_cents INTEGER NOT NULL DEFAULT 0,
+      fee_gst_bp INTEGER NOT NULL DEFAULT 1800,
+      tds_bp INTEGER NOT NULL DEFAULT 10,
+      tcs_bp INTEGER NOT NULL DEFAULT 0,
+      eco_gstin TEXT,
+      eco_pays_gst INTEGER NOT NULL DEFAULT 1,
+      payout_days INTEGER NOT NULL DEFAULT 7,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''');
+  final now = DateTime.now().toIso8601String();
+  for (final (i, id, name) in [
+    (0, 'zomato', 'Zomato'),
+    (1, 'swiggy', 'Swiggy'),
+  ]) {
+    await db.insert('sales_channels', {
+      'id': id,
+      'name': name,
+      'sort_order': i,
+      'created_at': now,
+      'updated_at': now,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS channel_prices (
+      id TEXT PRIMARY KEY,
+      channel_id TEXT NOT NULL,
+      product_id TEXT NOT NULL,
+      price_cents INTEGER,
+      is_available INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_channel_prices_channel '
+    'ON channel_prices (channel_id)',
+  );
+  await db.execute('''
+    CREATE TABLE IF NOT EXISTS channel_payouts (
+      id TEXT PRIMARY KEY,
+      channel_id TEXT NOT NULL,
+      external_order_id TEXT NOT NULL,
+      paid_on TEXT,
+      gross_cents INTEGER,
+      net_cents INTEGER NOT NULL,
+      reference TEXT,
+      file_name TEXT,
+      fingerprint TEXT NOT NULL UNIQUE,
+      imported_at TEXT NOT NULL
+    )
+  ''');
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_channel_payouts_order '
+    'ON channel_payouts (channel_id, external_order_id)',
+  );
+  for (final column in [
+    'channel_id',
+    'channel_name',
+    'external_order_id',
+    'upstream_id',
+    'channel_status',
+  ]) {
+    await addColumnIfMissing(db, 'orders', column, 'TEXT');
+  }
+  for (final column in [
+    'channel_id',
+    'channel_name',
+    'external_order_id',
+    'eco_gstin',
+  ]) {
+    await addColumnIfMissing(db, 'sales', column, 'TEXT');
+  }
+  await addColumnIfMissing(
+    db,
+    'sales',
+    'eco_pays_gst',
+    'INTEGER NOT NULL DEFAULT 0',
+  );
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_sales_channel_order '
+    'ON sales (channel_id, external_order_id)',
+  );
+  for (final table in _v14SyncedTables) {
     await _addSyncTriggers(db, table);
   }
 }

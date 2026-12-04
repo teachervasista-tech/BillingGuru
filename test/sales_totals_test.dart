@@ -38,6 +38,7 @@ void main() {
       PaymentMethod.card: 2500,
       PaymentMethod.upi: 0,
       PaymentMethod.digital: 700,
+      PaymentMethod.online: 0,
     });
     expect(state.grossTotalCents, 4600);
     expect(state.refundedCents, 100);

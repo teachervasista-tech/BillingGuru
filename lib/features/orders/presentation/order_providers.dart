@@ -9,6 +9,8 @@ import '../../../core/printing/receipt_printer_dialog.dart';
 import '../../../core/sync/sync_providers.dart';
 import '../../cart/domain/cart_item.dart';
 import '../../cart/presentation/view_models/cart_view_model.dart';
+import '../../channels/data/channel_service.dart';
+import '../../channels/domain/sales_channel.dart';
 import '../../products/data/models/product.dart';
 import '../../products/data/models/product_mapper.dart';
 import '../data/order_service.dart';
@@ -55,8 +57,25 @@ class ActiveOrderNotifier extends Notifier<RestaurantOrder?> {
 
   OrderService get _service => ref.read(orderServiceProvider);
 
+  /// Online orders: the app's prices and GST rule apply to the bill.
+  Future<void> _setChannel(RestaurantOrder order) async {
+    final channelId = order.channelId;
+    ref
+        .read(billChannelProvider.notifier)
+        .set(
+          channelId == null
+              ? null
+              : await ChannelService(database: ref.read(appDatabaseProvider))
+                    .billChannel(
+                      channelId,
+                      externalOrderId: order.externalOrderId,
+                    ),
+        );
+  }
+
   /// Puts [order] in the PoS cart.
   Future<void> open(RestaurantOrder order) async {
+    await _setChannel(order);
     final db = await ref.read(appDatabaseProvider).database;
     final ids = [for (final line in order.lines) line.productId];
     final products = <String, Product>{};
@@ -104,6 +123,8 @@ class ActiveOrderNotifier extends Notifier<RestaurantOrder?> {
     String? customerName,
     int covers = 0,
     String? userId,
+    SalesChannel? channel,
+    String? externalOrderId,
   }) async {
     final order = await _service.create(
       type: type,
@@ -111,7 +132,11 @@ class ActiveOrderNotifier extends Notifier<RestaurantOrder?> {
       customerName: customerName,
       covers: covers,
       userId: userId,
+      channel: channel,
+      externalOrderId: externalOrderId,
+      channelStatus: channel == null ? null : ChannelOrderStatus.accepted,
     );
+    await _setChannel(order);
     ref.read(cartProvider.notifier).clear();
     state = order;
     _changed();
@@ -176,6 +201,7 @@ class ActiveOrderNotifier extends Notifier<RestaurantOrder?> {
       saleId: saleId,
     );
     state = null;
+    ref.read(billChannelProvider.notifier).set(null);
     _changed();
     unawaited(_print(kots));
   }
@@ -191,6 +217,7 @@ class ActiveOrderNotifier extends Notifier<RestaurantOrder?> {
   /// Leaves the order without saving the cart.
   void _leave() {
     state = null;
+    ref.read(billChannelProvider.notifier).set(null);
     ref.read(cartProvider.notifier).clear();
     _changed();
   }

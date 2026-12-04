@@ -318,7 +318,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                       prefixIcon: Icon(Icons.account_balance_wallet),
                     ),
                     items: [
-                      for (final m in PaymentMethod.values)
+                      for (final m in PaymentMethod.tillMethods)
                         DropdownMenuItem(value: m, child: Text(m.label)),
                     ],
                     onChanged: (m) => setState(() => _method = m ?? _method),

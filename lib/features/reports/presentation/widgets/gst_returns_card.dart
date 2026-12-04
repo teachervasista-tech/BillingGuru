@@ -122,6 +122,11 @@ class _GstReturnsCardState extends ConsumerState<GstReturnsCard> {
                     _Figure('IGST', money(report.totals.igstCents)),
                     if (report.totals.cessCents != 0)
                       _Figure('Cess', money(report.totals.cessCents)),
+                    if (report.totals.ecoTaxableCents != 0)
+                      _Figure(
+                        'Via apps, GST paid by app',
+                        money(report.totals.ecoTaxableCents),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 16),

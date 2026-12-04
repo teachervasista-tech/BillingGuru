@@ -43,5 +43,7 @@ final billTotalsProvider = Provider<BillTotals>((ref) {
     gst: ref.watch(appSettingsProvider).gst,
     legacyRatePercent: ref.watch(defaultTaxRateProvider),
     buyerGstin: ref.watch(buyerGstinProvider),
+    taxPaidByOperator:
+        ref.watch(billChannelProvider)?.channel.ecoPaysGst ?? false,
   );
 });

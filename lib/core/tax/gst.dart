@@ -388,17 +388,26 @@ abstract final class GstCalculator {
   ///   was shown; the taxable value absorbs any rounding.
   /// * [composition]: no tax at all (bill of supply).
   /// * [roundOff]: bill total rounded to the nearest rupee.
+  /// * [taxPaidByOperator]: restaurant food sold through Zomato, Swiggy and
+  ///   the like (section 9(5)): the app charges and pays the GST, so the
+  ///   line is its price (before GST) with no tax; the rate is kept for
+  ///   GSTR-1.
   static GstBill calculate(
     List<GstLineInput> inputs, {
     bool interState = false,
     bool composition = false,
     bool roundOff = true,
+    bool taxPaidByOperator = false,
   }) {
     final lines = <GstLine>[];
     for (final input in inputs) {
       final amount = input.unitPriceCents * input.quantity;
       if (composition) {
         lines.add(GstLine(rateBp: 0, taxableCents: amount));
+        continue;
+      }
+      if (taxPaidByOperator) {
+        lines.add(GstLine(rateBp: input.rateBp, taxableCents: amount));
         continue;
       }
       final rate = input.rateBp;
@@ -429,7 +438,9 @@ abstract final class GstCalculator {
       );
     }
     final raw = lines.fold<int>(0, (s, l) => s + l.grossCents);
-    final rounded = roundOff ? _round(raw / 100) * 100 : raw;
+    final rounded = roundOff && !taxPaidByOperator
+        ? _round(raw / 100) * 100
+        : raw;
     return GstBill(
       lines: lines,
       interState: interState,
