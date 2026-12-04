@@ -14,6 +14,10 @@ class ProductMapper {
       imagePath: map['image_path'] as String?,
       isActive: (map['is_active'] as int? ?? 1) == 1,
       costPriceCents: map['cost_price_cents'] as int? ?? 0,
+      hsnSac: map['hsn_sac'] as String? ?? '',
+      gstRateBp: map['gst_rate_bp'] as int?,
+      cessRateBp: map['cess_rate_bp'] as int? ?? 0,
+      priceIncludesTax: (map['price_includes_tax'] as int? ?? 1) == 1,
     );
   }
 
@@ -30,6 +34,10 @@ class ProductMapper {
       'stock_quantity': product.stockQuantity,
       'is_active': product.isActive ? 1 : 0,
       'cost_price_cents': product.costPriceCents,
+      'hsn_sac': product.hsnSac.trim().isEmpty ? null : product.hsnSac.trim(),
+      'gst_rate_bp': product.gstRateBp,
+      'cess_rate_bp': product.cessRateBp,
+      'price_includes_tax': product.priceIncludesTax ? 1 : 0,
     };
   }
 }

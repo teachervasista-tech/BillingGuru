@@ -1,3 +1,7 @@
+import '../../../../core/settings/app_settings_provider.dart';
+import '../../../cart/presentation/view_models/bill_totals_provider.dart';
+import '../widgets/buyer_gstin_field.dart';
+
 import 'package:billing_guru/core/currency/currency_formatter.dart';
 import 'package:billing_guru/core/currency/currency_provider.dart';
 import 'package:billing_guru/core/tax/tax_rate_provider.dart';
@@ -99,7 +103,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   Widget build(BuildContext context) {
     final cart = ref.watch(cartProvider);
     ref.watch(defaultTaxRateProvider);
-    final cartViewModel = ref.read(cartProvider.notifier);
+    final totals = ref.watch(billTotalsProvider);
+    final gstEnabled = ref.watch(appSettingsProvider).gst.enabled;
     final checkoutState = ref.watch(checkoutViewModelProvider);
     final paymentOptions = ref.watch(paymentOptionsProvider);
     final selectedOption = _selectedOption(paymentOptions);
@@ -171,20 +176,53 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           const Divider(height: 16),
                           _CheckoutAmountRow(
                             label: 'Subtotal',
-                            amount: formatMoney(
-                              ref,
-                              cartViewModel.subtotalCents,
-                            ),
+                            amount: formatMoney(ref, totals.subtotalCents),
                           ),
                           const SizedBox(height: 8),
-                          _CheckoutAmountRow(
-                            label: 'Tax',
-                            amount: formatMoney(ref, cartViewModel.taxCents),
-                          ),
+                          if (totals.gst case final gst?) ...[
+                            if (gst.interState)
+                              _CheckoutAmountRow(
+                                label: 'IGST',
+                                amount: formatMoney(ref, gst.igstCents),
+                              )
+                            else ...[
+                              _CheckoutAmountRow(
+                                label: 'CGST',
+                                amount: formatMoney(ref, gst.cgstCents),
+                              ),
+                              const SizedBox(height: 8),
+                              _CheckoutAmountRow(
+                                label: 'SGST',
+                                amount: formatMoney(ref, gst.sgstCents),
+                              ),
+                            ],
+                            if (gst.cessCents > 0) ...[
+                              const SizedBox(height: 8),
+                              _CheckoutAmountRow(
+                                label: 'Cess',
+                                amount: formatMoney(ref, gst.cessCents),
+                              ),
+                            ],
+                            if (gst.roundOffCents != 0) ...[
+                              const SizedBox(height: 8),
+                              _CheckoutAmountRow(
+                                label: 'Round off',
+                                amount: formatMoney(ref, gst.roundOffCents),
+                              ),
+                            ],
+                          ] else
+                            _CheckoutAmountRow(
+                              label: 'Tax',
+                              amount: formatMoney(ref, totals.taxCents),
+                            ),
+                          if (gstEnabled) ...[
+                            const SizedBox(height: 12),
+                            const BuyerGstinField(),
+                          ],
                           const Divider(height: 24),
                           _CheckoutAmountRow(
                             label: 'Total',
-                            amount: formatMoney(ref, cartViewModel.totalCents),
+                            amount: formatMoney(ref, totals.totalCents),
                             emphasized: true,
                           ),
                         ],

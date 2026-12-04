@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 
 import '../config/app_features.dart';
+import '../tax/gst.dart';
 import 'business_details.dart';
 
+export '../tax/gst.dart' show GstSettings, GstRegistration;
 export 'business_details.dart';
 
 /// Runtime-editable application settings.
@@ -20,7 +22,11 @@ class AppSettings {
     this.features = const AppFeatures(),
     this.receiptLogoSource = 'default',
     this.receiptLogoStyle = 'blackAndWhite',
+    this.gst = const GstSettings(),
   });
+
+  /// Indian GST billing (Settings → Tax). Off by default.
+  final GstSettings gst;
 
   /// Business name, address, phone and tax ID printed on receipts.
   final BusinessDetails business;
@@ -67,6 +73,7 @@ class AppSettings {
     AppFeatures? features,
     String? receiptLogoSource,
     String? receiptLogoStyle,
+    GstSettings? gst,
   }) {
     return AppSettings(
       business: business ?? this.business,
@@ -79,12 +86,14 @@ class AppSettings {
       features: features ?? this.features,
       receiptLogoSource: receiptLogoSource ?? this.receiptLogoSource,
       receiptLogoStyle: receiptLogoStyle ?? this.receiptLogoStyle,
+      gst: gst ?? this.gst,
     );
   }
 
   Map<String, String> toStore() {
     return {
       ...business.toStore(),
+      ...gst.toStore(),
       keyCurrency: currencyCode,
       keyInvoiceSequence: invoiceSequence,
       keyFinancialYearStart: '$financialYearStartMonth',
@@ -119,6 +128,9 @@ class AppSettings {
       colorThemeId: stored[keyColorTheme],
       receiptLogoSource: stored[keyReceiptLogoSource],
       receiptLogoStyle: stored[keyReceiptLogoStyle],
+      gst: GstSettings.allKeys.any(stored.containsKey)
+          ? GstSettings.fromStore(stored)
+          : null,
       features: features.merge({
         for (final key in AppFeatures.allKeys)
           if (stored['$featurePrefix$key'] case final value?)

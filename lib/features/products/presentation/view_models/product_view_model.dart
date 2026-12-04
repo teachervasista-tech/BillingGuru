@@ -215,6 +215,7 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     required int stockQuantity,
     String? imagePath,
     int costPriceCents = 0,
+    ProductGstFields? gst,
   }) async {
     final repository = ref.read(productRepositoryProvider);
 
@@ -229,6 +230,10 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       stockQuantity: stockQuantity,
       imagePath: imagePath,
       costPriceCents: costPriceCents,
+      hsnSac: gst?.hsnSac ?? '',
+      gstRateBp: gst?.rateBp ?? taxRate * 100,
+      cessRateBp: gst?.cessBp ?? 0,
+      priceIncludesTax: gst?.priceIncludesTax ?? true,
     );
 
     try {
@@ -252,6 +257,7 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
     required int stockQuantity,
     String? imagePath,
     int? costPriceCents,
+    ProductGstFields? gst,
   }) async {
     final repository = ref.read(productRepositoryProvider);
 
@@ -265,6 +271,11 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       stockQuantity: stockQuantity,
       imagePath: imagePath,
       costPriceCents: costPriceCents,
+      // Without GST billing the single tax rate field drives both.
+      hsnSac: gst?.hsnSac,
+      gstRateBp: gst?.rateBp ?? taxRate * 100,
+      cessRateBp: gst?.cessBp,
+      priceIncludesTax: gst?.priceIncludesTax,
     );
 
     try {
@@ -350,4 +361,19 @@ class ProductViewModel extends AsyncNotifier<ProductState> {
       return null;
     }
   }
+}
+
+/// GST fields edited on the product form when GST billing is on.
+class ProductGstFields {
+  const ProductGstFields({
+    required this.hsnSac,
+    required this.rateBp,
+    this.cessBp = 0,
+    this.priceIncludesTax = true,
+  });
+
+  final String hsnSac;
+  final int rateBp;
+  final int cessBp;
+  final bool priceIncludesTax;
 }

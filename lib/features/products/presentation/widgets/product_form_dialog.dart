@@ -1,3 +1,6 @@
+import '../../../../core/settings/app_settings_provider.dart';
+import '../../../../core/tax/gst.dart';
+
 import 'package:billing_guru/core/currency/currency_provider.dart';
 import 'package:billing_guru/core/currency/money_input.dart';
 import 'package:billing_guru/core/storage/product_image_storage.dart';
@@ -38,6 +41,10 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
   late final TextEditingController _shortCodeController;
   final _categoryFocusNode = FocusNode();
 
+  late final TextEditingController _hsnController;
+  late int _gstRateBp;
+  late bool _priceIncludesTax;
+
   bool _isSaving = false;
   bool _hasAddedProduct = false;
   String? _imagePath;
@@ -76,6 +83,11 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
       text: product?.stockQuantity.toString() ?? '0',
     );
 
+    final gst = ref.read(appSettingsProvider).gst;
+    _hsnController = TextEditingController(text: product?.hsnSac ?? '');
+    _gstRateBp = product?.gstRateBp ?? gst.defaultRateBp;
+    _priceIncludesTax = product?.priceIncludesTax ?? gst.pricesIncludeTax;
+
     _categoryController = TextEditingController(text: product?.category ?? '');
     _shortCodeController = TextEditingController(
       text: product?.shortCode ?? '',
@@ -89,6 +101,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
     _priceController.dispose();
     _costController.dispose();
     _taxController.dispose();
+    _hsnController.dispose();
     _stockController.dispose();
     _categoryController.dispose();
     _categoryFocusNode.dispose();
@@ -124,7 +137,18 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
     final costText = _costController.text.trim();
     final costPriceCents = costText.isEmpty ? 0 : _parsePriceToCents(costText);
 
-    final taxRate = int.parse(_taxController.text.trim());
+    final gstEnabled = ref.read(appSettingsProvider).gst.enabled;
+    final gstFields = gstEnabled
+        ? ProductGstFields(
+            hsnSac: _hsnController.text.trim(),
+            rateBp: _gstRateBp,
+            cessBp: widget.product?.cessRateBp ?? 0,
+            priceIncludesTax: _priceIncludesTax,
+          )
+        : null;
+    final taxRate = gstEnabled
+        ? _gstRateBp ~/ 100
+        : int.parse(_taxController.text.trim());
 
     final stockQuantity = int.parse(_stockController.text.trim());
 
@@ -147,6 +171,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
         stockQuantity: stockQuantity,
         imagePath: _imagePath,
         costPriceCents: costPriceCents,
+        gst: gstFields,
       );
     } else {
       final oldImagePath = widget.product?.imagePath;
@@ -161,6 +186,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
         stockQuantity: stockQuantity,
         imagePath: _imagePath,
         costPriceCents: costPriceCents,
+        gst: gstFields,
       );
       if (success && oldImagePath != null && oldImagePath != _imagePath) {
         await ProductImageStorage.deleteImage(oldImagePath);
@@ -192,6 +218,7 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
       _priceController.clear();
       _costController.clear();
       _taxController.text = ref.read(defaultTaxRateProvider).toString();
+      _hsnController.clear();
       _stockController.text = '0';
       _categoryController.clear();
       _shortCodeController.clear();
@@ -313,6 +340,63 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
           ),
         );
       },
+    );
+  }
+
+  Widget _gstFields(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextFormField(
+                key: const Key('hsnField'),
+                controller: _hsnController,
+                decoration: const InputDecoration(
+                  labelText: 'HSN / SAC code',
+                  prefixIcon: Icon(Icons.qr_code_outlined),
+                ),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty) return null;
+                  return const {4, 6, 8}.contains(text.length)
+                      ? null
+                      : 'Use 4, 6 or 8 digits.';
+                },
+                textInputAction: TextInputAction.next,
+              ),
+            ),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 140,
+              child: DropdownButtonFormField<int>(
+                key: const Key('gstRateField'),
+                initialValue: _gstRateBp,
+                decoration: const InputDecoration(labelText: 'GST rate'),
+                items: [
+                  for (final bp in {
+                    ...gstRateChoicesBp,
+                    _gstRateBp,
+                  }.toList()..sort())
+                    DropdownMenuItem(value: bp, child: Text(formatRateBp(bp))),
+                ],
+                onChanged: (value) =>
+                    setState(() => _gstRateBp = value ?? _gstRateBp),
+              ),
+            ),
+          ],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text('Price includes GST'),
+          value: _priceIncludesTax,
+          onChanged: (value) => setState(() => _priceIncludesTax = value),
+        ),
+      ],
     );
   }
 
@@ -487,26 +571,29 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _ordered(
-                    7,
-                    SelectAllOnFocus(
-                      controller: _taxController,
-                      child: TextFormField(
+                  if (ref.watch(appSettingsProvider).gst.enabled)
+                    _ordered(7, _gstFields(context))
+                  else
+                    _ordered(
+                      7,
+                      SelectAllOnFocus(
                         controller: _taxController,
-                        scrollPhysics: const NeverScrollableScrollPhysics(),
-                        decoration: const InputDecoration(
-                          labelText: 'Tax rate (%)',
-                          prefixIcon: Icon(Icons.percent),
+                        child: TextFormField(
+                          controller: _taxController,
+                          scrollPhysics: const NeverScrollableScrollPhysics(),
+                          decoration: const InputDecoration(
+                            labelText: 'Tax rate (%)',
+                            prefixIcon: Icon(Icons.percent),
+                          ),
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          validator: _positiveIntegerValidator,
+                          textInputAction: TextInputAction.next,
                         ),
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                        ],
-                        validator: _positiveIntegerValidator,
-                        textInputAction: TextInputAction.next,
                       ),
                     ),
-                  ),
                   const SizedBox(height: 12),
                   _ordered(
                     8,

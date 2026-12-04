@@ -9,6 +9,7 @@ import '../../../expenses/presentation/widgets/category_spend_card.dart';
 import '../providers/report_providers.dart';
 import 'profit_loss_card.dart';
 import 'daily_sales_card.dart';
+import 'gst_returns_card.dart';
 import 'low_stock_card.dart';
 import 'payment_methods_card.dart';
 import 'top_products_card.dart';
@@ -132,6 +133,12 @@ class _ReportsDashboardSectionState
               reports: report.dailySales,
               currency: selectedCurrency,
             ),
+            if (canSeeProfit &&
+                !widget.compact &&
+                ref.watch(appSettingsProvider).gst.enabled) ...[
+              const SizedBox(height: 24),
+              const GstReturnsCard(),
+            ],
             const SizedBox(height: 24),
             PaymentMethodsCard(
               reports: report.paymentMethods,

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'receipt_paper_size.dart';
 import '../../features/checkout/domain/payment.dart';
 import '../../features/checkout/domain/sale.dart';
+import '../tax/gst.dart';
 import 'receipt_template.dart';
 
 abstract class ReceiptPrinterService {
@@ -179,6 +180,14 @@ class ReceiptFormatter {
     for (final line in detailLines) {
       receipt.writeln(center(line));
     }
+    final gst = sale.gst;
+    if (gst != null) {
+      final shopGstin = gst.shopGstin;
+      if (shopGstin != null && !businessDetails.contains(shopGstin)) {
+        receipt.writeln(center('GSTIN: $shopGstin'));
+      }
+      receipt.writeln(center(gst.documentType.title));
+    }
     if (!compact) receipt.writeln();
     receipt.writeln(
       row(
@@ -191,45 +200,87 @@ class ReceiptFormatter {
     if (customer != null && customer.isNotEmpty) {
       receipt.writeln(wrap('Customer: $customer', width).join('\n'));
     }
+    if (gst != null) {
+      if (gst.buyerGstin case final buyer?) {
+        receipt.writeln(wrap('Buyer GSTIN: $buyer', width).join('\n'));
+      }
+      if (gst.placeOfSupply case final pos?) {
+        final state = gstStates[pos];
+        receipt.writeln(
+          wrap(
+            'Place of supply: $pos${state == null ? '' : '-$state'}',
+            width,
+          ).join('\n'),
+        );
+      }
+    }
     receipt.writeln(rule);
     receipt.writeln(tableRow('Item', 'Qty', 'Price', 'Total'));
     receipt.writeln(rule);
 
     // Every template keeps qty, price and total on the first line of the
     // item name; long names wrap below inside the name column.
-    for (final item in items) {
+    for (final (index, item) in items.indexed) {
       receipt.writeln(tableRow(item.name, item.qty, item.price, item.total));
+      final saleItem = sale.items[index];
+      if (gst != null && !compact && saleItem.hasGst) {
+        final hsn = saleItem.hsnSac;
+        final parts = [
+          if (hsn != null && hsn.isNotEmpty) 'HSN/SAC $hsn',
+          if (gst.documentType == GstDocumentType.taxInvoice)
+            'GST ${formatRateBp(saleItem.gstRateBp ?? 0)}',
+        ];
+        if (parts.isNotEmpty) receipt.writeln('  ${parts.join(' · ')}');
+      }
     }
 
-    receipt.writeln(rule);
-    receipt.writeln(row('Subtotal', amount(sale.subtotalCents)));
-    if (sale.discountCents > 0) {
-      receipt.writeln(row('Discount', '-${amount(sale.discountCents)}'));
-    }
-    final net = sale.subtotalCents - sale.discountCents;
-    final rate = net > 0 ? (sale.taxCents * 100 / net).round() : 0;
-    receipt.writeln(row('Tax ($rate%)', amount(sale.taxCents)));
-    receipt.writeln(rule);
-    receipt.writeln(row('TOTAL (${currency.code})', amount(sale.totalCents)));
-    receipt.writeln(rule);
-    receipt.writeln(row('Payment', _paymentLabel(sale.paymentMethod)));
+    if (gst != null) {
+      _writeGstTotals(
+        receipt,
+        sale,
+        gst,
+        row: row,
+        rule: rule,
+        amount: amount,
+        tableLine: tableLine,
+        widest: widest,
+        width: width,
+        paperSize: paperSize,
+        compact: compact,
+        currency: currency,
+        wrap: wrap,
+      );
+    } else {
+      receipt.writeln(rule);
+      receipt.writeln(row('Subtotal', amount(sale.subtotalCents)));
+      if (sale.discountCents > 0) {
+        receipt.writeln(row('Discount', '-${amount(sale.discountCents)}'));
+      }
+      final net = sale.subtotalCents - sale.discountCents;
+      final rate = net > 0 ? (sale.taxCents * 100 / net).round() : 0;
+      receipt.writeln(row('Tax ($rate%)', amount(sale.taxCents)));
+      receipt.writeln(rule);
+      receipt.writeln(row('TOTAL (${currency.code})', amount(sale.totalCents)));
+      receipt.writeln(rule);
+      receipt.writeln(row('Payment', _paymentLabel(sale.paymentMethod)));
 
-    if (template == ReceiptTemplate.detailed) {
-      receipt.writeln();
-      // Own column widths so the breakdown never truncates the amounts.
-      final netText = amount(net);
-      final taxText = amount(sale.taxCents);
-      final netWidth = widest(paperSize.priceWidth, [netText]);
-      final taxWidth = widest(paperSize.totalWidth, [taxText]);
-      final rateWidth = width - netWidth - taxWidth;
-      if (rateWidth > 'Tax rate'.length) {
-        final widths = [rateWidth, netWidth, taxWidth];
-        receipt.writeln(tableLine(['Tax rate', 'Net', 'Tax'], widths));
-        receipt.writeln(tableLine(['$rate%', netText, taxText], widths));
-      } else {
-        receipt.writeln(row('Tax rate', '$rate%'));
-        receipt.writeln(row('Net', netText));
-        receipt.writeln(row('Tax', taxText));
+      if (template == ReceiptTemplate.detailed) {
+        receipt.writeln();
+        // Own column widths so the breakdown never truncates the amounts.
+        final netText = amount(net);
+        final taxText = amount(sale.taxCents);
+        final netWidth = widest(paperSize.priceWidth, [netText]);
+        final taxWidth = widest(paperSize.totalWidth, [taxText]);
+        final rateWidth = width - netWidth - taxWidth;
+        if (rateWidth > 'Tax rate'.length) {
+          final widths = [rateWidth, netWidth, taxWidth];
+          receipt.writeln(tableLine(['Tax rate', 'Net', 'Tax'], widths));
+          receipt.writeln(tableLine(['$rate%', netText, taxText], widths));
+        } else {
+          receipt.writeln(row('Tax rate', '$rate%'));
+          receipt.writeln(row('Net', netText));
+          receipt.writeln(row('Tax', taxText));
+        }
       }
     }
 
@@ -240,6 +291,104 @@ class ReceiptFormatter {
   }
 
   static const int width = 42;
+
+  static void _writeGstTotals(
+    StringBuffer receipt,
+    Sale sale,
+    SaleGst gst, {
+    required String Function(String, String) row,
+    required String rule,
+    required String Function(int) amount,
+    required String Function(List<String>, List<int>) tableLine,
+    required int Function(int, Iterable<String>, {int gap}) widest,
+    required int width,
+    required ReceiptPaperSize paperSize,
+    required bool compact,
+    required AppCurrency currency,
+    required List<String> Function(String, int) wrap,
+  }) {
+    final lines = [
+      for (final item in sale.items)
+        if (item.hasGst)
+          GstLine(
+            rateBp: item.gstRateBp ?? 0,
+            taxableCents: item.taxableCents!,
+            cgstCents: item.cgstCents,
+            sgstCents: item.sgstCents,
+            igstCents: item.igstCents,
+            cessCents: item.cessCents,
+          ),
+    ];
+    final summary = GstBill.summarise(lines);
+    int sum(int Function(GstRateSummary) pick) =>
+        summary.fold(0, (s, r) => s + pick(r));
+    final isInvoice = gst.documentType == GstDocumentType.taxInvoice;
+
+    receipt.writeln(rule);
+    if (isInvoice) {
+      receipt.writeln(row('Taxable value', amount(sale.subtotalCents)));
+      if (gst.interState) {
+        receipt.writeln(row('IGST', amount(sum((r) => r.igstCents))));
+      } else {
+        receipt.writeln(row('CGST', amount(sum((r) => r.cgstCents))));
+        receipt.writeln(row('SGST', amount(sum((r) => r.sgstCents))));
+      }
+      final cess = sum((r) => r.cessCents);
+      if (cess > 0) receipt.writeln(row('Cess', amount(cess)));
+    } else {
+      receipt.writeln(row('Subtotal', amount(sale.subtotalCents)));
+    }
+    if (gst.roundOffCents != 0) {
+      receipt.writeln(row('Round off', amount(gst.roundOffCents)));
+    }
+    receipt.writeln(rule);
+    receipt.writeln(row('TOTAL (${currency.code})', amount(sale.totalCents)));
+    receipt.writeln(rule);
+    receipt.writeln(row('Payment', _paymentLabel(sale.paymentMethod)));
+
+    if (isInvoice && !compact && summary.isNotEmpty) {
+      receipt.writeln();
+      final taxName = gst.interState ? 'IGST' : 'CGST+SGST';
+      final rows = [
+        for (final r in summary)
+          (
+            rate: formatRateBp(r.rateBp),
+            taxable: amount(r.taxableCents),
+            tax: amount(r.taxCents),
+          ),
+      ];
+      final taxableWidth = widest(paperSize.priceWidth, [
+        ...rows.map((r) => r.taxable),
+        'Taxable',
+      ]);
+      final taxWidth = widest(paperSize.totalWidth, [
+        ...rows.map((r) => r.tax),
+        taxName,
+      ]);
+      final rateWidth = width - taxableWidth - taxWidth;
+      if (rateWidth >= 'Rate'.length + 1) {
+        final widths = [rateWidth, taxableWidth, taxWidth];
+        receipt.writeln(tableLine(['Rate', 'Taxable', taxName], widths));
+        for (final r in rows) {
+          receipt.writeln(tableLine([r.rate, r.taxable, r.tax], widths));
+        }
+      } else {
+        for (final r in rows) {
+          receipt.writeln(row('GST ${r.rate} on ${r.taxable}', r.tax));
+        }
+      }
+    }
+    if (!isInvoice) {
+      receipt.writeln();
+      receipt.writeln(
+        wrap(
+          'Composition taxable person, not eligible to collect tax on '
+          'supplies.',
+          width,
+        ).join('\n'),
+      );
+    }
+  }
 
   static String _paymentLabel(PaymentMethod paymentMethod) {
     return switch (paymentMethod) {

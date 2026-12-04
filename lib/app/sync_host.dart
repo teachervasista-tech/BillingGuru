@@ -6,6 +6,7 @@ import 'package:play_install_referrer/play_install_referrer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/config/app_platform.dart';
+import '../core/settings/app_settings_provider.dart';
 import '../core/sync/sync_pairing.dart';
 import '../core/sync/sync_providers.dart';
 import 'data_refresh.dart';
@@ -29,6 +30,7 @@ class SyncHost extends ConsumerStatefulWidget {
 class _SyncHostState extends ConsumerState<SyncHost>
     with WidgetsBindingObserver {
   StreamSubscription<void>? _changes;
+  StreamSubscription<void>? _settings;
   Timer? _debounce;
 
   static const _referrerCheckedKey = 'sync_install_referrer_checked';
@@ -43,6 +45,9 @@ class _SyncHostState extends ConsumerState<SyncHost>
     } else {
       final client = ref.read(syncClientProvider);
       _changes = client.pulled.listen((_) => _reloadSoon());
+      _settings = client.settingsChanged.listen(
+        (_) => unawaited(ref.read(appSettingsProvider.notifier).load()),
+      );
       WidgetsBinding.instance.addObserver(this);
       unawaited(_startPhone());
     }
@@ -101,6 +106,7 @@ class _SyncHostState extends ConsumerState<SyncHost>
   void dispose() {
     _debounce?.cancel();
     _changes?.cancel();
+    _settings?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

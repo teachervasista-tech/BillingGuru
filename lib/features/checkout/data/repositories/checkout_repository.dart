@@ -3,7 +3,9 @@ import 'package:sqflite/sqflite.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/sync/sync_change.dart';
 import '../../../../core/sync/sync_outbox.dart';
+import '../../../../core/tax/gst.dart';
 import '../../domain/invoice_sequence.dart';
+import '../document_numbers.dart';
 import '../../domain/sale.dart';
 import '../../../../licensing/license_guard.dart';
 
@@ -30,6 +32,20 @@ class CheckoutRepository {
     );
     final last = (rows.first['last_sequence'] as int?) ?? 0;
     return '$device${reset.format(date, last + 1)}';
+  }
+
+  /// GST invoice number: one series per financial year, at most 16
+  /// characters, e.g. `KP2627-0001` (`M1-KP2627-0001` on a paired phone).
+  Future<String> nextGstInvoiceNumber(String shopPrefix, DateTime date) async {
+    final db = await database.database;
+    return nextDocumentNumber(
+      db,
+      table: 'sales',
+      column: 'invoice_number',
+      prefix:
+          '${SyncOutbox.invoicePrefix}'
+          '${GstFinancialYear.invoicePrefix(shopPrefix, date)}',
+    );
   }
 
   Future<void> saveSale(Sale sale) async {
@@ -69,6 +85,16 @@ class CheckoutRepository {
         'sync_status': sale.syncStatus,
         'customer_id': sale.customerId,
         'user_id': sale.userId,
+        if (sale.gst case final gst?) ...{
+          'document_type': gst.documentType.dbValue,
+          'financial_year': gst.financialYear,
+          'shop_gstin': gst.shopGstin,
+          'buyer_gstin': gst.buyerGstin,
+          'buyer_name': gst.buyerName,
+          'place_of_supply': gst.placeOfSupply,
+          'supply_type': gst.interState ? 'inter' : 'intra',
+          'round_off_cents': gst.roundOffCents,
+        },
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
       for (final item in sale.items) {
@@ -80,6 +106,15 @@ class CheckoutRepository {
           'unit_price_cents': item.unitPriceCents,
           'total_cents': item.totalCents,
           'unit_cost_cents': item.unitCostCents,
+          if (item.hasGst) ...{
+            'hsn_sac': item.hsnSac,
+            'gst_rate_bp': item.gstRateBp,
+            'taxable_cents': item.taxableCents,
+            'cgst_cents': item.cgstCents,
+            'sgst_cents': item.sgstCents,
+            'igst_cents': item.igstCents,
+            'cess_cents': item.cessCents,
+          },
         }, conflictAlgorithm: ConflictAlgorithm.abort);
 
         await transaction.rawUpdate(

@@ -12,6 +12,7 @@ class CatalogPull {
     required this.generation,
     required this.tables,
     required this.tombstones,
+    this.settings = const {},
   });
 
   /// Pass back as `since` next time.
@@ -19,6 +20,9 @@ class CatalogPull {
   final String generation;
   final Map<String, List<Map<String, Object?>>> tables;
   final List<({String table, String id})> tombstones;
+
+  /// Shop-wide settings every till must bill with (GST), sent on every pull.
+  final Map<String, String> settings;
 
   bool get isEmpty =>
       tombstones.isEmpty && tables.values.every((rows) => rows.isEmpty);
@@ -30,6 +34,7 @@ class CatalogPull {
     'tombstones': [
       for (final t in tombstones) {'t': t.table, 'id': t.id},
     ],
+    'settings': settings,
   };
 
   factory CatalogPull.fromJson(Map<String, Object?> json) => CatalogPull(
@@ -46,8 +51,15 @@ class CatalogPull {
       for (final t in json['tombstones'] as List? ?? const [])
         (table: (t as Map)['t'] as String, id: t['id'] as String),
     ],
+    settings: {
+      for (final e in (json['settings'] as Map? ?? const {}).entries)
+        e.key as String: e.value as String,
+    },
   );
 }
+
+/// `app_settings` keys the PC shares with paired phones.
+bool isSharedSetting(String key) => key.startsWith('gst.');
 
 abstract final class SyncCatalog {
   /// PC side.
@@ -77,7 +89,13 @@ abstract final class SyncCatalog {
       where: 'sync_rev > ? AND sync_rev <= ?',
       whereArgs: [since, rev],
     );
+    final settingRows = await db.query('app_settings');
     return CatalogPull(
+      settings: {
+        for (final row in settingRows)
+          if (isSharedSetting(row['key'] as String))
+            row['key'] as String: row['value'] as String,
+      },
       rev: rev,
       generation: await SyncMeta.generation(db),
       tables: tables,
@@ -86,6 +104,32 @@ abstract final class SyncCatalog {
           (table: row['table_name'] as String, id: row['row_id'] as String),
       ],
     );
+  }
+
+  /// Phone side: stores the PC's shared settings. Returns true when any
+  /// changed, so the app reloads its settings.
+  static Future<bool> applySettings(
+    DatabaseExecutor txn,
+    CatalogPull pull,
+  ) async {
+    var changed = false;
+    for (final entry in pull.settings.entries) {
+      if (!isSharedSetting(entry.key)) continue;
+      final current = await txn.query(
+        'app_settings',
+        where: 'key = ?',
+        whereArgs: [entry.key],
+      );
+      if (current.isNotEmpty && current.first['value'] == entry.value) {
+        continue;
+      }
+      await txn.insert('app_settings', {
+        'key': entry.key,
+        'value': entry.value,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      changed = true;
+    }
+    return changed;
   }
 
   /// Phone side: the PC is the source of truth for these tables. Local rows

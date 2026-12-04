@@ -539,6 +539,29 @@ await db.transaction((txn) async {
 });
 ```
 
+## Schema v10: GST (4.0.0)
+
+Added by `_v10Gst` in `lib/core/database/migrations.dart`. Rates are stored
+in basis points (1800 = 18%). Amounts are in paise.
+
+| Table | New columns |
+|-------|-------------|
+| `products` | `hsn_sac`, `gst_rate_bp` (filled from `tax_rate × 100`), `cess_rate_bp`, `price_includes_tax` (default 1) |
+| `sale_items` | `hsn_sac`, `gst_rate_bp`, `taxable_cents`, `cgst_cents`, `sgst_cents`, `igst_cents`, `cess_cents`: the split frozen at sale time; NULL on non-GST sales |
+| `sales` | `document_type` (`tax_invoice` / `bill_of_supply`, NULL = non-GST), `shop_gstin`, `buyer_gstin`, `buyer_name`, `place_of_supply` (state code), `supply_type` (`intra` / `inter`), `financial_year` (`2026-27`), `round_off_cents` |
+| `sale_returns` | `credit_note_number` (returns of tax invoices only; unique) |
+
+On a GST sale:
+
+- `sales.subtotal_cents` is the total taxable value.
+- `tax_cents` is the sum of all GST and cess.
+- `total_cents` includes the round-off.
+- `sale_items.total_cents` stays `unit_price_cents × quantity`, so with
+  tax-inclusive prices it includes the tax.
+
+GST settings live in `app_settings` under keys starting with `gst.`. The PC
+sends them to paired phones with every catalog pull.
+
 ## Migration Strategy
 
 Database versions managed in initialization:

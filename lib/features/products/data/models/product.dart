@@ -11,7 +11,11 @@ class Product {
     this.imagePath,
     this.isActive = true,
     this.costPriceCents = 0,
-  });
+    this.hsnSac = '',
+    int? gstRateBp,
+    this.cessRateBp = 0,
+    this.priceIncludesTax = true,
+  }) : gstRateBp = gstRateBp ?? taxRate * 100;
 
   final String id;
   final String shortCode;
@@ -29,6 +33,18 @@ class Product {
 
   int get marginCents => priceCents - costPriceCents;
 
+  /// HSN (goods) or SAC (services) code printed on GST invoices.
+  final String hsnSac;
+
+  /// GST rate in basis points (1800 = 18%). Used when GST billing is on.
+  final int gstRateBp;
+
+  /// Compensation cess in basis points.
+  final int cessRateBp;
+
+  /// Whether [priceCents] already includes GST (GST billing only).
+  final bool priceIncludesTax;
+
   Product copyWith({
     String? id,
     String? shortCode,
@@ -41,6 +57,10 @@ class Product {
     String? imagePath,
     bool? isActive,
     int? costPriceCents,
+    String? hsnSac,
+    int? gstRateBp,
+    int? cessRateBp,
+    bool? priceIncludesTax,
   }) {
     return Product(
       id: id ?? this.id,
@@ -54,6 +74,10 @@ class Product {
       imagePath: imagePath ?? this.imagePath,
       isActive: isActive ?? this.isActive,
       costPriceCents: costPriceCents ?? this.costPriceCents,
+      hsnSac: hsnSac ?? this.hsnSac,
+      gstRateBp: gstRateBp ?? this.gstRateBp,
+      cessRateBp: cessRateBp ?? this.cessRateBp,
+      priceIncludesTax: priceIncludesTax ?? this.priceIncludesTax,
     );
   }
 }

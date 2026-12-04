@@ -1,3 +1,5 @@
+import '../view_models/bill_totals_provider.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +9,6 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../../core/currency/currency_formatter.dart';
 import '../../../../core/currency/currency_provider.dart';
-import '../../../../core/tax/tax_rate_provider.dart';
 import '../../../products/presentation/widgets/product_category_pane.dart';
 import '../../../products/presentation/widgets/product_search_field.dart';
 import '../../../products/presentation/view_models/product_view_model.dart';
@@ -276,10 +277,10 @@ class _CartBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(cartProvider);
-    ref.watch(defaultTaxRateProvider);
+    final totals = ref.watch(billTotalsProvider);
     final cart = ref.read(cartProvider.notifier);
     final total = CurrencyFormatter.formatCents(
-      cart.totalCents,
+      totals.totalCents,
       currency: ref.watch(currencyProvider),
     );
     return Material(

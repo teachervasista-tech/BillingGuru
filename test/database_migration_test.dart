@@ -101,6 +101,10 @@ void main() {
     final product = (await db.query('products', where: "id = 'p1'")).single;
     expect(product['stock_quantity'], 7);
     expect((await db.query('sales')).length, 1);
+    // v10: the old whole-number tax rate becomes the GST rate.
+    expect(product['gst_rate_bp'], 500);
+    expect(product['price_includes_tax'], 1);
+    expect((await db.query('sales')).single['document_type'], isNull);
 
     // Upgraded schema must match a fresh install exactly.
     final fresh = AppDatabase.forTesting(factory, inMemoryDatabasePath);

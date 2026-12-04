@@ -2,7 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/database/database_provider.dart';
+import '../../../../core/settings/app_settings_provider.dart';
+import '../../../../core/tax/gst.dart';
 import '../../../../core/tax/tax_rate_provider.dart';
+import '../../../cart/domain/bill_totals.dart';
+import '../../../cart/presentation/view_models/bill_totals_provider.dart';
 import '../../../cart/domain/cart_item.dart';
 import '../../../cart/presentation/view_models/cart_view_model.dart';
 import '../../../auth/presentation/auth_providers.dart';
@@ -78,7 +82,8 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
               '${item.product.id}:${item.quantity}:${item.product.priceCents}',
         )
         .join('|');
-    return '$items#${ref.read(selectedCustomerProvider)?.id ?? ''}';
+    return '$items#${ref.read(selectedCustomerProvider)?.id ?? ''}'
+        '#${ref.read(buyerGstinProvider) ?? ''}';
   }
 
   /// Saves the cart as a sale the first time it is called for a given cart
@@ -149,47 +154,82 @@ class CheckoutViewModel extends Notifier<CheckoutState> {
     PaymentMethod paymentMethod,
   ) async {
     final now = DateTime.now();
-    final reset = await ref.read(invoiceSequenceResetProvider.future);
-    final invoiceNumber = await ref
-        .read(checkoutRepositoryProvider)
-        .nextInvoiceNumber(reset, now);
+    final gstSettings = ref.read(appSettingsProvider).gst;
+    final repository = ref.read(checkoutRepositoryProvider);
+    final invoiceNumber = gstSettings.enabled
+        ? await repository.nextGstInvoiceNumber(gstSettings.invoicePrefix, now)
+        : await repository.nextInvoiceNumber(
+            await ref.read(invoiceSequenceResetProvider.future),
+            now,
+          );
     final saleId = _uuid.v4();
-
-    final saleItems = cart.map((cartItem) {
-      return SaleItem(
-        id: _uuid.v4(),
-        saleId: saleId,
-        productId: cartItem.product.id,
-        productName: cartItem.product.name,
-        quantity: cartItem.quantity,
-        unitPriceCents: cartItem.product.priceCents,
-        unitCostCents: cartItem.product.costPriceCents,
-        totalCents: cartItem.totalCents,
-      );
-    }).toList();
-
-    final subtotalCents = cart.fold<int>(
-      0,
-      (sum, item) => sum + item.totalCents,
-    );
-
-    final taxCents = subtotalCents * ref.read(defaultTaxRateProvider) ~/ 100;
+    final buyerGstin = ref.read(buyerGstinProvider);
     final customer = ref.read(selectedCustomerProvider);
+    final totals = BillTotals.of(
+      cart,
+      gst: gstSettings,
+      legacyRatePercent: ref.read(defaultTaxRateProvider),
+      buyerGstin: buyerGstin,
+    );
+    final gstLines = totals.gst?.lines;
+
+    final saleItems = [
+      for (final (index, cartItem) in cart.indexed)
+        SaleItem(
+          id: _uuid.v4(),
+          saleId: saleId,
+          productId: cartItem.product.id,
+          productName: cartItem.product.name,
+          quantity: cartItem.quantity,
+          unitPriceCents: cartItem.product.priceCents,
+          unitCostCents: cartItem.product.costPriceCents,
+          totalCents: cartItem.totalCents,
+          hsnSac: gstLines == null
+              ? null
+              : (cartItem.product.hsnSac.trim().isEmpty
+                    ? null
+                    : cartItem.product.hsnSac.trim()),
+          gstRateBp: gstLines?[index].rateBp,
+          taxableCents: gstLines?[index].taxableCents,
+          cgstCents: gstLines?[index].cgstCents ?? 0,
+          sgstCents: gstLines?[index].sgstCents ?? 0,
+          igstCents: gstLines?[index].igstCents ?? 0,
+          cessCents: gstLines?[index].cessCents ?? 0,
+        ),
+    ];
 
     return Sale(
       id: saleId,
       invoiceNumber: invoiceNumber,
       items: saleItems,
-      subtotalCents: subtotalCents,
+      subtotalCents: totals.subtotalCents,
       discountCents: 0,
-      taxCents: taxCents,
-      totalCents: subtotalCents + taxCents,
+      taxCents: totals.taxCents,
+      totalCents: totals.totalCents,
       paymentMethod: paymentMethod,
       createdAt: now,
       syncStatus: 'pending',
       customerId: customer?.id,
       customerName: customer?.name,
       userId: ref.read(currentUserProvider)?.id,
+      gst: gstSettings.enabled
+          ? SaleGst(
+              documentType: gstSettings.isComposition
+                  ? GstDocumentType.billOfSupply
+                  : GstDocumentType.taxInvoice,
+              financialYear: GstFinancialYear.label(now),
+              shopGstin: gstSettings.gstin.isEmpty ? null : gstSettings.gstin,
+              buyerGstin: buyerGstin,
+              buyerName: buyerGstin == null ? null : customer?.name,
+              placeOfSupply: buyerGstin != null
+                  ? buyerGstin.substring(0, 2)
+                  : (gstSettings.effectiveStateCode.isEmpty
+                        ? null
+                        : gstSettings.effectiveStateCode),
+              interState: totals.gst?.interState ?? false,
+              roundOffCents: totals.roundOffCents,
+            )
+          : null,
     );
   }
 

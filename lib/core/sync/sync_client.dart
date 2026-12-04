@@ -131,6 +131,11 @@ class SyncClient {
   /// Fires after the catalog (users, products) changed, so screens reload.
   Stream<void> get pulled => _pulled.stream;
 
+  final _settingsChanged = StreamController<void>.broadcast();
+
+  /// Fires after the PC's shared settings (GST) changed on this phone.
+  Stream<void> get settingsChanged => _settingsChanged.stream;
+
   /// Loads the saved pairing and switches the outbox on. Call at startup.
   Future<void> init() async {
     final pairing = await store.load();
@@ -366,6 +371,7 @@ class SyncClient {
         pairing.generation != null && pull.generation != pairing.generation;
 
     String? problem;
+    var settingsChanged = false;
     await db.transaction((txn) async {
       final now = DateTime.now().toIso8601String();
       for (final result in results) {
@@ -402,6 +408,7 @@ class SyncClient {
         );
       }
       await SyncCatalog.apply(txn, pull);
+      settingsChanged = await SyncCatalog.applySettings(txn, pull);
       await reapplyPendingStock(txn, pull);
     });
 
@@ -420,7 +427,8 @@ class SyncClient {
         clearMessage: problem == null,
       ),
     );
-    if (!pull.isEmpty) _pulled.add(null);
+    if (settingsChanged) _settingsChanged.add(null);
+    if (!pull.isEmpty || settingsChanged) _pulled.add(null);
 
     final sentSomething = results.any((r) => r.status != IngestStatus.retry);
     return restoredOnPc || (pending.length == batchSize && sentSomething);
@@ -539,6 +547,7 @@ class SyncClient {
     stop();
     _http.close();
     await _pulled.close();
+    await _settingsChanged.close();
     status.dispose();
   }
 }

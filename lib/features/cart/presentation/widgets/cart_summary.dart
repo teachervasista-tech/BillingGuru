@@ -1,3 +1,5 @@
+import '../view_models/bill_totals_provider.dart';
+
 import 'package:billing_guru/core/currency/currency_formatter.dart';
 import 'package:billing_guru/core/currency/currency_provider.dart';
 import 'package:billing_guru/core/printing/receipt_business_details_provider.dart';
@@ -77,6 +79,8 @@ class CartSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cart = ref.watch(cartProvider);
     ref.watch(defaultTaxRateProvider);
+    final totals = ref.watch(billTotalsProvider);
+    final taxLabel = totals.gst == null ? 'Tax' : 'GST';
     final cartViewModel = ref.read(cartProvider.notifier);
     final checkoutEnabled = ref.watch(appFeaturesProvider).checkoutEnabled;
 
@@ -109,25 +113,30 @@ class CartSummary extends ConsumerWidget {
             gap,
             if (dense)
               _SummaryRow(
-                label: 'Subtotal · Tax',
+                label: 'Subtotal · $taxLabel',
                 value:
-                    '${formatMoney(ref, cartViewModel.subtotalCents)} · '
-                    '${formatMoney(ref, cartViewModel.taxCents)}',
+                    '${formatMoney(ref, totals.subtotalCents)} · '
+                    '${formatMoney(ref, totals.taxCents)}',
               )
             else ...[
               _SummaryRow(
                 label: 'Subtotal',
-                value: formatMoney(ref, cartViewModel.subtotalCents),
+                value: formatMoney(ref, totals.subtotalCents),
               ),
               _SummaryRow(
-                label: 'Tax',
-                value: formatMoney(ref, cartViewModel.taxCents),
+                label: taxLabel,
+                value: formatMoney(ref, totals.taxCents),
               ),
+              if (totals.roundOffCents != 0)
+                _SummaryRow(
+                  label: 'Round off',
+                  value: formatMoney(ref, totals.roundOffCents),
+                ),
             ],
             Divider(height: dense ? 8 : 16),
             _SummaryRow(
               label: 'Total',
-              value: formatMoney(ref, cartViewModel.totalCents),
+              value: formatMoney(ref, totals.totalCents),
               isTotal: true,
             ),
             gap,

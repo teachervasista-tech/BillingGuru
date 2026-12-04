@@ -5,10 +5,29 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/database/row_reader.dart';
 import '../../../../core/sync/sync_change.dart';
 import '../../../../core/sync/sync_outbox.dart';
+import '../../../../core/tax/gst.dart';
+import '../../../checkout/data/document_numbers.dart';
+import '../../../checkout/domain/sale.dart';
 import '../../../checkout/domain/sale_item.dart';
 import '../../domain/sales_period.dart';
 import '../models/sale_summary.dart';
 import '../../../../licensing/license_guard.dart';
+
+/// GST details stored on a `sales` row, or null for non-GST sales.
+SaleGst? saleGstFromRow(Map<String, Object?> map) {
+  final type = GstDocumentType.parse(map.stringOrNull('document_type'));
+  if (type == null) return null;
+  return SaleGst(
+    documentType: type,
+    financialYear: map.stringOf('financial_year'),
+    shopGstin: map.stringOrNull('shop_gstin'),
+    buyerGstin: map.stringOrNull('buyer_gstin'),
+    buyerName: map.stringOrNull('buyer_name'),
+    placeOfSupply: map.stringOrNull('place_of_supply'),
+    interState: map.stringOrNull('supply_type') == 'inter',
+    roundOffCents: map.intOf('round_off_cents'),
+  );
+}
 
 class SalesLocalService {
   SalesLocalService({required this.database});
@@ -92,6 +111,13 @@ class SalesLocalService {
             productName: map.stringOrNull('product_name'),
             unitCostCents: map.intOf('unit_cost_cents'),
             returnedQuantity: map.intOf('returned_quantity'),
+            hsnSac: map.stringOrNull('hsn_sac'),
+            gstRateBp: map.intOrNull('gst_rate_bp'),
+            taxableCents: map.intOrNull('taxable_cents'),
+            cgstCents: map.intOf('cgst_cents'),
+            sgstCents: map.intOf('sgst_cents'),
+            igstCents: map.intOf('igst_cents'),
+            cessCents: map.intOf('cess_cents'),
           ),
         )
         .toList();
@@ -190,7 +216,11 @@ class SalesLocalService {
     final now = DateTime.now().toIso8601String();
     final byId = {for (final item in items) item.stringOf('id'): item};
 
+    // GST sales refund each line's own frozen tax; older sales share the
+    // sale's tax out in proportion to the refunded subtotal.
+    final gstSale = sale['document_type'] != null;
     var refundSubtotal = 0;
+    var gstRefundTax = 0;
     final lines = <({Map<String, Object?> item, int qty, int refund})>[];
     for (final entry in quantities.entries) {
       final item = byId[entry.key];
@@ -200,9 +230,24 @@ class SalesLocalService {
       if (entry.value > available) {
         throw StateError('Only $available unit(s) can be returned.');
       }
-      final refund = entry.value * item.intOf('unit_price_cents');
-      refundSubtotal += refund;
-      lines.add((item: item, qty: entry.value, refund: refund));
+      final taxable = item.intOrNull('taxable_cents');
+      if (gstSale && taxable != null) {
+        final lineTax =
+            item.intOf('cgst_cents') +
+            item.intOf('sgst_cents') +
+            item.intOf('igst_cents') +
+            item.intOf('cess_cents');
+        final quantity = item.intOf('quantity');
+        final tax = (lineTax * entry.value / quantity).round();
+        final gross = ((taxable + lineTax) * entry.value / quantity).round();
+        refundSubtotal += gross - tax;
+        gstRefundTax += tax;
+        lines.add((item: item, qty: entry.value, refund: gross));
+      } else {
+        final refund = entry.value * item.intOf('unit_price_cents');
+        refundSubtotal += refund;
+        lines.add((item: item, qty: entry.value, refund: refund));
+      }
     }
 
     final allReturned = items.every((item) {
@@ -222,11 +267,29 @@ class SalesLocalService {
       // Settle exactly to the sale total to avoid rounding remainders.
       refundTax = saleTax - refundedTaxSoFar;
       refundTotal = sale.intOf('total_cents') - refundedSoFar;
+    } else if (gstSale) {
+      refundTax = gstRefundTax;
+      refundTotal = refundSubtotal + refundTax;
     } else {
       refundTax = saleSubtotal == 0
           ? 0
           : (refundSubtotal * saleTax / saleSubtotal).round();
       refundTotal = refundSubtotal + refundTax;
+    }
+
+    // A return against a GST tax invoice is documented by a credit note. A
+    // void cancels the invoice itself, so it gets none.
+    String? creditNote;
+    if (kind == 'return' &&
+        sale['document_type'] == GstDocumentType.taxInvoice.dbValue) {
+      creditNote = await nextDocumentNumber(
+        txn,
+        table: 'sale_returns',
+        column: 'credit_note_number',
+        prefix:
+            '${SyncOutbox.invoicePrefix}'
+            '${GstFinancialYear.creditNotePrefix(DateTime.now())}',
+      );
     }
 
     await txn.insert('sale_returns', {
@@ -237,6 +300,7 @@ class SalesLocalService {
       'refund_cents': refundTotal,
       'refund_tax_cents': refundTax,
       'created_at': now,
+      'credit_note_number': ?creditNote,
     });
 
     final returnItemIds = <String>[];
@@ -344,6 +408,7 @@ class SalesLocalService {
       customerId: map.stringOrNull('customer_id'),
       customerName: map.stringOrNull('customer_name'),
       sellerName: map.stringOrNull('seller_name'),
+      gst: saleGstFromRow(map),
     );
   }
 }

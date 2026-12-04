@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/tax/tax_rate_provider.dart';
 import '../../../products/data/models/product.dart';
 import '../../domain/cart_item.dart';
 
@@ -72,10 +71,6 @@ class CartViewModel extends Notifier<List<CartItem>> {
 
   int get itemCount => state.fold(0, (total, item) => total + item.quantity);
 
-  int get subtotalCents =>
-      state.fold(0, (total, item) => total + item.totalCents);
-
-  int get taxCents => subtotalCents * ref.read(defaultTaxRateProvider) ~/ 100;
-
-  int get totalCents => subtotalCents + taxCents;
+  // Bill totals (subtotal, tax, total) depend on GST settings and the
+  // buyer: read them from `billTotalsProvider`.
 }

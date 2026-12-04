@@ -17,6 +17,7 @@ final Map<int, Migration> appMigrations = {
   7: _v7CategoriesAndInstaller,
   8: _v8UserProfile,
   9: _v9Sync,
+  10: _v10Gst,
 };
 
 /// Tables the PC sends down to paired phones. Each carries a `sync_rev`
@@ -554,6 +555,79 @@ Future<void> _v9Sync(DatabaseExecutor db) async {
       error TEXT,
       sent_at TEXT
     )
+  ''');
+}
+
+// v9 -> v10: Indian GST. Products carry HSN/SAC, rate (basis points), cess
+// and whether the price includes tax; each sale line freezes its tax split;
+// sales record the buyer, place of supply and document type; returns of a
+// tax invoice get a credit note number.
+Future<void> _v10Gst(DatabaseExecutor db) async {
+  await addColumnIfMissing(db, 'products', 'hsn_sac', 'TEXT');
+  final addedRate = !await hasColumn(db, 'products', 'gst_rate_bp');
+  await addColumnIfMissing(
+    db,
+    'products',
+    'gst_rate_bp',
+    'INTEGER NOT NULL DEFAULT 0',
+  );
+  if (addedRate) {
+    await db.execute(
+      'UPDATE products SET gst_rate_bp = '
+      'MAX(0, MIN(10000, COALESCE(tax_rate, 0) * 100))',
+    );
+  }
+  await addColumnIfMissing(
+    db,
+    'products',
+    'cess_rate_bp',
+    'INTEGER NOT NULL DEFAULT 0',
+  );
+  await addColumnIfMissing(
+    db,
+    'products',
+    'price_includes_tax',
+    'INTEGER NOT NULL DEFAULT 1',
+  );
+
+  for (final column in [
+    'gst_rate_bp',
+    'taxable_cents',
+    'cgst_cents',
+    'sgst_cents',
+    'igst_cents',
+    'cess_cents',
+  ]) {
+    await addColumnIfMissing(db, 'sale_items', column, 'INTEGER');
+  }
+  await addColumnIfMissing(db, 'sale_items', 'hsn_sac', 'TEXT');
+
+  for (final column in [
+    'document_type',
+    'shop_gstin',
+    'buyer_gstin',
+    'buyer_name',
+    'place_of_supply',
+    'supply_type',
+    'financial_year',
+  ]) {
+    await addColumnIfMissing(db, 'sales', column, 'TEXT');
+  }
+  await addColumnIfMissing(
+    db,
+    'sales',
+    'round_off_cents',
+    'INTEGER NOT NULL DEFAULT 0',
+  );
+  await db.execute(
+    'CREATE INDEX IF NOT EXISTS idx_sales_fy ON sales (financial_year)',
+  );
+
+  await addColumnIfMissing(db, 'sale_returns', 'credit_note_number', 'TEXT');
+  await db.execute('''
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_sale_returns_credit_note
+    ON sale_returns (credit_note_number)
+    WHERE credit_note_number IS NOT NULL
   ''');
 }
 

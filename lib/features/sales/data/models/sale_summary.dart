@@ -46,6 +46,7 @@ class SaleSummary {
     this.customerId,
     this.customerName,
     this.sellerName,
+    this.gst,
   });
 
   final String id;
@@ -64,6 +65,9 @@ class SaleSummary {
 
   /// Display name of the user who made the sale.
   final String? sellerName;
+
+  /// GST details when the sale was billed with GST.
+  final SaleGst? gst;
 
   /// Amount actually kept after refunds.
   int get netTotalCents => totalCents - refundedCents;
@@ -84,5 +88,6 @@ class SaleSummary {
     syncStatus: syncStatus,
     customerId: customerId,
     customerName: customerName,
+    gst: gst,
   );
 }

@@ -25,6 +25,7 @@ import '../../../products/presentation/widgets/product_categories_tab.dart';
 import '../widgets/phone_pairing_tab.dart';
 import '../widgets/phone_sync_tab.dart';
 import '../widgets/business_settings_tab.dart';
+import '../widgets/gst_settings_card.dart';
 import '../widgets/data_settings_tab.dart';
 import '../widgets/modules_settings_tab.dart';
 import '../widgets/receipt_logo_card.dart';
@@ -244,7 +245,11 @@ class _TaxAndCurrencyTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.all(24),
-      children: const [TaxRateSettingsCard()],
+      children: const [
+        TaxRateSettingsCard(),
+        SizedBox(height: 16),
+        GstSettingsCard(),
+      ],
     );
   }
 }
