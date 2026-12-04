@@ -6,10 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/cart_item.dart';
 import '../view_models/cart_view_model.dart';
 
+/// One cart line in three columns: the name (price each underneath), the
+/// quantity buttons (a fixed width that fits up to 3 digits, so every row
+/// lines up) and the line total.
 class CartItemTile extends ConsumerWidget {
   const CartItemTile({super.key, required this.item});
 
   final CartItem item;
+
+  static const double _buttonSize = 48;
+
+  /// Room for a 3-digit quantity at normal text size.
+  static const double _countWidth = 36;
+
+  /// Room for a typical line total at normal text size.
+  static const double _priceWidth = 84;
 
   String formatMoney(WidgetRef ref, int cents) {
     final currency = ref.watch(currencyProvider);
@@ -20,88 +31,92 @@ class CartItemTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cartViewModel = ref.read(cartProvider.notifier);
+    final theme = Theme.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
     const bold = TextStyle(fontWeight: FontWeight.bold);
+    const buttonConstraints = BoxConstraints.tightFor(
+      width: _buttonSize,
+      height: _buttonSize,
+    );
 
+    // At 1, minus takes the item out of the cart: show that as a bin.
+    final removes = item.quantity <= 1;
     final decrease = IconButton(
-      tooltip: 'Decrease quantity',
-      icon: const Icon(Icons.remove_circle_outline),
+      tooltip: removes ? 'Remove item' : 'Decrease quantity',
+      padding: EdgeInsets.zero,
+      constraints: buttonConstraints,
+      iconSize: 24,
+      icon: Icon(removes ? Icons.delete_outline : Icons.remove_circle_outline),
+      color: removes ? theme.colorScheme.error : null,
       onPressed: () => cartViewModel.decreaseQuantity(item.product.id),
     );
-    final quantity = Text('${item.quantity}', style: bold);
     final increase = IconButton(
       tooltip: 'Increase quantity',
+      padding: EdgeInsets.zero,
+      constraints: buttonConstraints,
+      iconSize: 24,
       icon: const Icon(Icons.add_circle_outline),
       onPressed: item.quantity >= item.product.stockQuantity
           ? null
           : () => cartViewModel.increaseQuantity(item.product.id),
     );
-    final total = Text(formatMoney(ref, item.totalCents), style: bold);
-    final remove = IconButton(
-      tooltip: 'Remove item',
-      icon: const Icon(Icons.delete_outline),
-      onPressed: () => cartViewModel.removeProduct(item.product.id),
+    final quantity = SizedBox(
+      width: scaler.scale(_countWidth),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '${item.quantity}',
+          key: Key('cartQuantity-${item.product.id}'),
+          style: bold,
+          textAlign: TextAlign.center,
+        ),
+      ),
     );
-    final each = Text('${formatMoney(ref, item.product.priceCents)} each');
 
     return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Narrow cart column (a phone held sideways): name and line
-            // total on top, price and quantity buttons below.
-            if (constraints.maxWidth < 380) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          children: [
+            // Column 1: name, price each.
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          item.product.name,
-                          style: bold,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      total,
-                    ],
+                  Text(
+                    item.product.name,
+                    style: bold,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  Row(
-                    children: [
-                      Expanded(child: each),
-                      decrease,
-                      quantity,
-                      increase,
-                      remove,
-                    ],
+                  Text(
+                    '${formatMoney(ref, item.product.priceCents)} each',
+                    style: theme.textTheme.bodySmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
-              );
-            }
-            return Row(
-              children: [
-                const Icon(Icons.shopping_bag_outlined),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.product.name, style: bold),
-                      each,
-                    ],
-                  ),
+              ),
+            ),
+            // Column 2: - count +, always the same width.
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [decrease, quantity, increase],
+            ),
+            // Column 3: line total.
+            SizedBox(
+              width: scaler.scale(_priceWidth),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(formatMoney(ref, item.totalCents), style: bold),
                 ),
-                decrease,
-                quantity,
-                increase,
-                const SizedBox(width: 8),
-                total,
-                remove,
-              ],
-            );
-          },
+              ),
+            ),
+          ],
         ),
       ),
     );

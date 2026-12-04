@@ -521,7 +521,11 @@ class SaleListTile extends ConsumerWidget {
                 flex: _amountFlex,
                 child: Text(
                   CurrencyFormatter.formatCents(
-                    sale.netTotalCents,
+                    // A voided sale shows what was given back, as a
+                    // negative amount, not 0.
+                    sale.status == SaleStatus.voided
+                        ? -sale.totalCents
+                        : sale.netTotalCents,
                     currency: currency,
                   ),
                   maxLines: 1,

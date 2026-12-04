@@ -16,11 +16,21 @@ class ProductListItem extends ConsumerWidget {
     required this.product,
     this.showAddToCart = true,
     this.showManagementActions = true,
+    this.onAddedToCart,
   });
 
   final Product product;
   final bool showAddToCart;
   final bool showManagementActions;
+
+  /// Called after Add puts the product in the cart (the PoS clears its
+  /// search then).
+  final VoidCallback? onAddedToCart;
+
+  void _addToCart(WidgetRef ref) {
+    ref.read(cartProvider.notifier).addProduct(product);
+    onAddedToCart?.call();
+  }
 
   String formatMoney(WidgetRef ref, int cents) {
     final currency = ref.watch(currencyProvider);
@@ -86,9 +96,7 @@ class ProductListItem extends ConsumerWidget {
                 ),
               ),
               FilledButton(
-                onPressed: isOutOfStock
-                    ? null
-                    : () => ref.read(cartProvider.notifier).addProduct(product),
+                onPressed: isOutOfStock ? null : () => _addToCart(ref),
                 child: const Text('Add'),
               ),
             ],
@@ -143,11 +151,7 @@ class ProductListItem extends ConsumerWidget {
               ),
             if (showAddToCart)
               FilledButton(
-                onPressed: isOutOfStock
-                    ? null
-                    : () {
-                        ref.read(cartProvider.notifier).addProduct(product);
-                      },
+                onPressed: isOutOfStock ? null : () => _addToCart(ref),
                 child: const Text('Add'),
               ),
           ],
