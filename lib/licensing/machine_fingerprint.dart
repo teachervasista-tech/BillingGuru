@@ -16,7 +16,9 @@ Future<String> readMachineFingerprint({
   required Directory fallbackDir,
 }) async {
   final raw = await _osMachineId() ?? await _fallbackId(fallbackDir);
-  return sha256.convert(utf8.encode('$salt|${raw.trim().toLowerCase()}')).toString();
+  return sha256
+      .convert(utf8.encode('$salt|${raw.trim().toLowerCase()}'))
+      .toString();
 }
 
 /// Groups a fingerprint for reading aloud: `ABCD-EF01-...`.
@@ -39,9 +41,8 @@ Future<String?> _osMachineId() async {
         'MachineGuid',
         '/reg:64',
       ]);
-      final m = RegExp(
-        r'MachineGuid\s+REG_SZ\s+(\S+)',
-      ).firstMatch('${r.stdout}');
+      final m = RegExp(r'MachineGuid\s+REG_SZ\s+(\S+)')
+          .firstMatch('${r.stdout}');
       return m?.group(1);
     }
     if (Platform.isMacOS) {
@@ -50,9 +51,8 @@ Future<String?> _osMachineId() async {
         '-c',
         'IOPlatformExpertDevice',
       ]);
-      final m = RegExp(
-        r'"IOPlatformUUID"\s*=\s*"([^"]+)"',
-      ).firstMatch('${r.stdout}');
+      final m = RegExp(r'"IOPlatformUUID"\s*=\s*"([^"]+)"')
+          .firstMatch('${r.stdout}');
       return m?.group(1);
     }
     if (Platform.isLinux) {

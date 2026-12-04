@@ -75,8 +75,7 @@ class LicenseService {
 
   bool get canActivateOnline => keygen?.isConfigured ?? false;
 
-  String? get _accountId =>
-      canActivateOnline ? keygen!.accountId : null;
+  String? get _accountId => canActivateOnline ? keygen!.accountId : null;
 
   // ---------------------------------------------------------------- storage
 
@@ -403,7 +402,11 @@ class LicenseService {
     final info = await _readInfo()
       ..remove('revoked');
     await _writeInfo(info);
-    final s = await importCertificate(cert, licenseKey: key, machineId: machineId);
+    final s = await importCertificate(
+      cert,
+      licenseKey: key,
+      machineId: machineId,
+    );
     _lastOnline = _now();
     return s;
   }

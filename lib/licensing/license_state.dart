@@ -70,11 +70,6 @@ class LicenseState {
       other.hasStoredKey == hasStoredKey;
 
   @override
-  int get hashCode => Object.hash(
-    status,
-    message,
-    errorCode,
-    licenseName,
-    hasStoredKey,
-  );
+  int get hashCode =>
+      Object.hash(status, message, errorCode, licenseName, hasStoredKey);
 }

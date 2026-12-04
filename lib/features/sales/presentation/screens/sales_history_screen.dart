@@ -294,9 +294,9 @@ List<List<Object?>> salesCsvRows(SalesState state) {
   ];
 }
 
-/// Bills count, gross total (before returns) and the total per payment
-/// type, then returns and the net total when there were any; in the same
-/// style as the Inventory screen's figures. Wraps onto more lines on phones.
+/// Bills count, gross total (before returns), then returns and the net
+/// total when there were any, on the first row; the total per payment type
+/// on the second. In the same style as the Inventory screen's figures.
 class SalesTotalsStrip extends ConsumerWidget {
   const SalesTotalsStrip({required this.state, super.key});
 
@@ -314,43 +314,55 @@ class SalesTotalsStrip extends ConsumerWidget {
     String money(int cents) =>
         CurrencyFormatter.formatCents(cents, currency: currency);
 
-    return Wrap(
+    // First row: bills and the totals (gross, returns, net). Second row: the
+    // total per payment type. Each row still wraps if it cannot fit.
+    Widget tileRow(List<Widget> tiles) =>
+        Wrap(spacing: 8, runSpacing: 6, children: tiles);
+
+    return Column(
       key: const Key('salesTotals'),
-      spacing: 8,
-      runSpacing: 6,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        SummaryTile(
-          label: 'Bills',
-          value: '${state.sales.length}',
-          icon: Icons.receipt_long_outlined,
-        ),
-        SummaryTile(
-          key: const Key('salesGrossTotal'),
-          label: 'Gross total',
-          value: money(state.grossTotalCents),
-          icon: Icons.summarize_outlined,
-          emphasis: true,
-        ),
-        for (final entry in state.totalsByPayment.entries)
+        tileRow([
           SummaryTile(
-            key: Key('salesTotal-${entry.key.name}'),
-            label: entry.key.label,
-            value: money(entry.value),
-            icon: _paymentIcons[entry.key]!,
-          ),
-        if (state.refundedCents > 0) ...[
-          SummaryTile(
-            key: const Key('salesReturns'),
-            label: 'Returns',
-            value: '- ${money(state.refundedCents)}',
-            icon: Icons.assignment_return_outlined,
+            label: 'Bills',
+            value: '${state.sales.length}',
+            icon: Icons.receipt_long_outlined,
           ),
           SummaryTile(
-            key: const Key('salesNetTotal'),
-            label: 'Net total',
-            value: money(state.netTotalCents),
-            icon: Icons.account_balance_wallet_outlined,
+            key: const Key('salesGrossTotal'),
+            label: 'Gross total',
+            value: money(state.grossTotalCents),
+            icon: Icons.summarize_outlined,
+            emphasis: true,
           ),
+          if (state.refundedCents > 0) ...[
+            SummaryTile(
+              key: const Key('salesReturns'),
+              label: 'Returns',
+              value: '- ${money(state.refundedCents)}',
+              icon: Icons.assignment_return_outlined,
+            ),
+            SummaryTile(
+              key: const Key('salesNetTotal'),
+              label: 'Net total',
+              value: money(state.netTotalCents),
+              icon: Icons.account_balance_wallet_outlined,
+            ),
+          ],
+        ]),
+        if (state.totalsByPayment.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          tileRow([
+            for (final entry in state.totalsByPayment.entries)
+              SummaryTile(
+                key: Key('salesTotal-${entry.key.name}'),
+                label: entry.key.label,
+                value: money(entry.value),
+                icon: _paymentIcons[entry.key]!,
+              ),
+          ]),
         ],
       ],
     );

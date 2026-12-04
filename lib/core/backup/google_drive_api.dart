@@ -124,9 +124,7 @@ class GoogleDriveApi {
     Map<String, String> appProperties = const {},
   }) async {
     final start = replaceId == null
-        ? Uri.parse(
-            '$_upload/files?uploadType=resumable&fields=$_fileFields',
-          )
+        ? Uri.parse('$_upload/files?uploadType=resumable&fields=$_fileFields')
         : Uri.parse(
             '$_upload/files/${Uri.encodeComponent(replaceId)}'
             '?uploadType=resumable&fields=$_fileFields',

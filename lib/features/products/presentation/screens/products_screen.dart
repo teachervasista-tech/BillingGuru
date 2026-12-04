@@ -132,7 +132,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
       tiles: [
         SummaryTile(
           key: const Key('productsCount'),
-          label: _showInactive ? 'Inactive products' : 'Products',
+          // "Inactive", not "Inactive products": the longer label widened
+          // the tile and pushed Total stock onto a second line.
+          label: _showInactive ? 'Inactive' : 'Products',
           value: '${products.length}',
           icon: Icons.sell_outlined,
         ),

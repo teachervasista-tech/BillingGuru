@@ -125,11 +125,12 @@ class FakeDrive {
         }
         found =
             files.values
-                .where((f) => (f['parents'] as List?)?.contains(parent) ?? false)
+                .where(
+                  (f) => (f['parents'] as List?)?.contains(parent) ?? false,
+                )
                 .toList()
               ..sort(
-                (a, b) =>
-                    (b['name'] as String).compareTo(a['name'] as String),
+                (a, b) => (b['name'] as String).compareTo(a['name'] as String),
               );
       }
       return http.Response(jsonEncode({'files': found}), 200);
@@ -212,7 +213,8 @@ void main() {
 
     // What went up is the local backup, byte for byte, and restorable.
     final bytes = drive.contents[uploaded['id']]!;
-    final localBytes = await File((await local.status()).lastPath!).readAsBytes();
+    final localBytes = await File((await local.status()).lastPath!)
+        .readAsBytes();
     expect(bytes, localBytes);
     expect(local.backup.inspect(bytes).schemaVersion, greaterThan(0));
   });
@@ -236,10 +238,11 @@ void main() {
       await local.run(now: DateTime(2026, 12, day));
       await service.uploadIfDue();
     }
-    expect(
-      drive.backups.map((f) => (f['name'] as String).substring(15, 25)),
-      ['2026-12-03', '2026-12-04', '2026-12-05'],
-    );
+    expect(drive.backups.map((f) => (f['name'] as String).substring(15, 25)), [
+      '2026-12-03',
+      '2026-12-04',
+      '2026-12-05',
+    ]);
   });
 
   test('another phone on the same account keeps its own files', () async {

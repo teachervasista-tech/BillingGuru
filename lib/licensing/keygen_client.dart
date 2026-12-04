@@ -8,7 +8,8 @@ import 'package:http/http.dart' as http;
 class KeygenOfflineException implements Exception {
   const KeygenOfflineException();
   @override
-  String toString() => 'Cannot reach the licensing server. Check the '
+  String toString() =>
+      'Cannot reach the licensing server. Check the '
       'internet connection, or activate offline with a machine file.';
 }
 
@@ -23,11 +24,7 @@ class KeygenApiException implements Exception {
 
 /// Result of `validate-key` scoped to this machine's fingerprint.
 class KeyValidation {
-  const KeyValidation({
-    required this.code,
-    this.detail,
-    this.licenseId,
-  });
+  const KeyValidation({required this.code, this.detail, this.licenseId});
 
   /// Keygen validation code: VALID, EXPIRED, SUSPENDED, NO_MACHINE, ...
   final String code;
@@ -52,9 +49,9 @@ class KeygenClient {
   bool get isConfigured =>
       accountId.isNotEmpty && !accountId.startsWith('YOUR-');
 
-  Uri _u(String path, [Map<String, String>? query]) => Uri.parse(
-    '$baseUrl/accounts/$accountId$path',
-  ).replace(queryParameters: query);
+  Uri _u(String path, [Map<String, String>? query]) =>
+      Uri.parse('$baseUrl/accounts/$accountId$path')
+          .replace(queryParameters: query);
 
   Map<String, String> _headers(String? licenseKey) => {
     'Accept': 'application/vnd.api+json',
@@ -77,7 +74,8 @@ class KeygenClient {
     }
     final http.Response res;
     try {
-      final req = http.Request(method, uri)..headers.addAll(_headers(licenseKey));
+      final req = http.Request(method, uri)
+        ..headers.addAll(_headers(licenseKey));
       if (body != null) req.body = jsonEncode(body);
       res = await http.Response.fromStream(
         await _http.send(req).timeout(const Duration(seconds: 20)),
@@ -100,16 +98,16 @@ class KeygenClient {
           : const <String, dynamic>{};
       final code = '${first['code'] ?? 'HTTP_${res.statusCode}'}';
       final detail = first['detail'] ?? first['title'] ?? 'Request failed';
-      throw KeygenApiException(
-        code,
-        _friendly(code, '$detail'),
-      );
+      throw KeygenApiException(code, _friendly(code, '$detail'));
     }
     return json;
   }
 
   /// Checks [licenseKey] for this machine. Needs no authentication.
-  Future<KeyValidation> validateKey(String licenseKey, String fingerprint) async {
+  Future<KeyValidation> validateKey(
+    String licenseKey,
+    String fingerprint,
+  ) async {
     final json = await _send(
       'POST',
       _u('/licenses/actions/validate-key'),
@@ -193,7 +191,8 @@ class KeygenClient {
       }),
       licenseKey: licenseKey,
     );
-    final cert = ((json['data'] as Map?)?['attributes'] as Map?)?['certificate'];
+    final cert =
+        ((json['data'] as Map?)?['attributes'] as Map?)?['certificate'];
     if (cert is! String || cert.isEmpty) {
       throw const KeygenApiException(
         'NO_CERTIFICATE',

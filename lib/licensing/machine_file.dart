@@ -86,8 +86,8 @@ Future<VerifiedMachineFile> verifyMachineFile(
 
   final Map<String, dynamic> envelope;
   try {
-    envelope = jsonDecode(utf8.decode(base64.decode(body)))
-        as Map<String, dynamic>;
+    envelope =
+        jsonDecode(utf8.decode(base64.decode(body))) as Map<String, dynamic>;
   } catch (_) {
     throw const MachineFileException(
       'NOT_A_MACHINE_FILE',
@@ -131,7 +131,11 @@ Future<VerifiedMachineFile> verifyMachineFile(
         'Enter the license key to open this machine file.',
       );
     }
-    plain = await _decrypt(enc, licenseKey: licenseKey, fingerprint: fingerprint);
+    plain = await _decrypt(
+      enc,
+      licenseKey: licenseKey,
+      fingerprint: fingerprint,
+    );
   } else {
     try {
       plain = utf8.decode(base64.decode(enc));

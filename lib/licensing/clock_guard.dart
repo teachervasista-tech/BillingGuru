@@ -101,10 +101,10 @@ class ClockGuard {
   Future<bool> check(DateTime now, {DateTime? notBefore}) async {
     final utc = now.toUtc();
     final seen = await lastSeen();
-    final floor = [?seen, ?notBefore].fold<DateTime?>(
-      null,
-      (a, b) => a == null || b.isAfter(a) ? b : a,
-    );
+    final floor = [
+      ?seen,
+      ?notBefore,
+    ].fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
     if (floor != null && utc.isBefore(floor.subtract(tolerance))) {
       return false;
     }
