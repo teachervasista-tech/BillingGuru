@@ -94,29 +94,33 @@ class _ProductImagePickerState extends State<ProductImagePicker> {
                   : const Center(child: Icon(Icons.image_outlined, size: 36)),
             ),
             const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FilledButton.icon(
-                  onPressed: _isPicking ? null : _pickImage,
-                  icon: _isPicking
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.upload_file),
-                  label: Text(hasImage ? 'Change image' : 'Choose image'),
-                ),
-                if (hasImage)
-                  TextButton.icon(
-                    onPressed: _removeImage,
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Remove image'),
+            // Takes the room left beside the preview, so the button and the
+            // file types wrap instead of overflowing on phones.
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FilledButton.icon(
+                    onPressed: _isPicking ? null : _pickImage,
+                    icon: _isPicking
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.upload_file),
+                    label: Text(hasImage ? 'Change image' : 'Choose image'),
                   ),
-                const SizedBox(height: 4),
-                const Text('JPG, PNG, WEBP or BMP'),
-              ],
+                  if (hasImage)
+                    TextButton.icon(
+                      onPressed: _removeImage,
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Remove image'),
+                    ),
+                  const SizedBox(height: 4),
+                  const Text('JPG, PNG, WEBP or BMP'),
+                ],
+              ),
             ),
           ],
         ),

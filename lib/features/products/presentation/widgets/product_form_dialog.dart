@@ -1,13 +1,16 @@
 import 'package:billing_guru/core/currency/currency_provider.dart';
+import 'package:billing_guru/core/currency/money_input.dart';
 import 'package:billing_guru/core/storage/product_image_storage.dart';
 import 'package:billing_guru/core/tax/tax_rate_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/product.dart';
 import '../../data/product_category_service.dart';
 import '../view_models/product_view_model.dart';
 import 'product_image_picker.dart';
+import '../../../../app/widgets/select_all_on_focus.dart';
 
 class ProductFormDialog extends ConsumerStatefulWidget {
   const ProductFormDialog({super.key, this.product});
@@ -331,7 +334,9 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
           policy: OrderedTraversalPolicy(),
           child: Form(
             key: _formKey,
+            // Top padding keeps the first field's floating label in view.
             child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -352,8 +357,11 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                   const SizedBox(height: 12),
                   _ordered(2, _buildCategoryField(categories)),
                   const SizedBox(height: 12),
+                  // Last in the keyboard order: Next goes from Category on
+                  // to the text fields below instead of the Choose image
+                  // button (Tab still reaches it after Stock quantity).
                   _ordered(
-                    3,
+                    100,
                     ProductImagePicker(
                       imagePath: _imagePath,
                       onImageChanged: (imagePath) {
@@ -425,83 +433,104 @@ class _ProductFormDialogState extends ConsumerState<ProductFormDialog> {
                   const SizedBox(height: 12),
                   _ordered(
                     6,
-                    TextFormField(
+                    SelectAllOnFocus(
                       controller: _priceController,
-                      scrollPhysics: const NeverScrollableScrollPhysics(),
-                      decoration: InputDecoration(
-                        labelText: 'Price',
-                        hintText: 'Example: 2.99',
-                        prefixIcon: SizedBox(
-                          width: 48,
-                          child: Center(
-                            widthFactor: 1,
-                            child: Text(
-                              ref.watch(currencyProvider).symbol,
-                              key: const Key('priceCurrencySymbol'),
-                              style: Theme.of(context).textTheme.titleMedium,
+                      child: TextFormField(
+                        controller: _priceController,
+                        scrollPhysics: const NeverScrollableScrollPhysics(),
+                        decoration: InputDecoration(
+                          labelText: 'Price',
+                          hintText: 'Example: 2.99',
+                          prefixIcon: SizedBox(
+                            width: 48,
+                            child: Center(
+                              widthFactor: 1,
+                              child: Text(
+                                ref.watch(currencyProvider).symbol,
+                                key: const Key('priceCurrencySymbol'),
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
                             ),
                           ),
                         ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: MoneyInput.formatters,
+                        validator: _priceValidator,
+                        textInputAction: TextInputAction.next,
                       ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      validator: _priceValidator,
-                      textInputAction: TextInputAction.next,
                     ),
                   ),
                   const SizedBox(height: 12),
                   _ordered(
                     6.5,
-                    TextFormField(
-                      key: const Key('costPriceField'),
+                    SelectAllOnFocus(
                       controller: _costController,
-                      scrollPhysics: const NeverScrollableScrollPhysics(),
-                      decoration: const InputDecoration(
-                        labelText: 'Cost price (optional)',
-                        hintText: 'Purchase cost per unit, for profit reports',
-                        prefixIcon: Icon(Icons.shopping_bag_outlined),
+                      child: TextFormField(
+                        key: const Key('costPriceField'),
+                        controller: _costController,
+                        scrollPhysics: const NeverScrollableScrollPhysics(),
+                        decoration: const InputDecoration(
+                          labelText: 'Cost price (optional)',
+                          hintText:
+                              'Purchase cost per unit, for profit reports',
+                          prefixIcon: Icon(Icons.shopping_bag_outlined),
+                        ),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: MoneyInput.formatters,
+                        validator: _optionalPriceValidator,
+                        textInputAction: TextInputAction.next,
                       ),
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      validator: _optionalPriceValidator,
-                      textInputAction: TextInputAction.next,
                     ),
                   ),
                   const SizedBox(height: 12),
                   _ordered(
                     7,
-                    TextFormField(
+                    SelectAllOnFocus(
                       controller: _taxController,
-                      scrollPhysics: const NeverScrollableScrollPhysics(),
-                      decoration: const InputDecoration(
-                        labelText: 'Tax rate (%)',
-                        prefixIcon: Icon(Icons.percent),
+                      child: TextFormField(
+                        controller: _taxController,
+                        scrollPhysics: const NeverScrollableScrollPhysics(),
+                        decoration: const InputDecoration(
+                          labelText: 'Tax rate (%)',
+                          prefixIcon: Icon(Icons.percent),
+                        ),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        validator: _positiveIntegerValidator,
+                        textInputAction: TextInputAction.next,
                       ),
-                      keyboardType: TextInputType.number,
-                      validator: _positiveIntegerValidator,
-                      textInputAction: TextInputAction.next,
                     ),
                   ),
                   const SizedBox(height: 12),
                   _ordered(
                     8,
-                    TextFormField(
+                    SelectAllOnFocus(
                       controller: _stockController,
-                      scrollPhysics: const NeverScrollableScrollPhysics(),
-                      decoration: const InputDecoration(
-                        labelText: 'Stock quantity',
-                        prefixIcon: Icon(Icons.inventory_2_outlined),
+                      child: TextFormField(
+                        controller: _stockController,
+                        scrollPhysics: const NeverScrollableScrollPhysics(),
+                        decoration: const InputDecoration(
+                          labelText: 'Stock quantity',
+                          prefixIcon: Icon(Icons.inventory_2_outlined),
+                        ),
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        validator: _positiveIntegerValidator,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) {
+                          if (!_isSaving) {
+                            _saveProduct();
+                          }
+                        },
                       ),
-                      keyboardType: TextInputType.number,
-                      validator: _positiveIntegerValidator,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) {
-                        if (!_isSaving) {
-                          _saveProduct();
-                        }
-                      },
                     ),
                   ),
                 ],

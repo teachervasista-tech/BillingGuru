@@ -12,6 +12,7 @@ class SummaryTile extends StatelessWidget {
     this.iconColor,
     this.selected = false,
     this.onTap,
+    this.semanticsHint,
   });
 
   final String label;
@@ -29,6 +30,10 @@ class SummaryTile extends StatelessWidget {
 
   /// Makes the tile a button (e.g. filter the list to this category).
   final VoidCallback? onTap;
+
+  /// Read out after the label and value by TalkBack, for what only the
+  /// icon or colour shows (e.g. "Over budget").
+  final String? semanticsHint;
 
   @override
   Widget build(BuildContext context) {
@@ -77,10 +82,18 @@ class SummaryTile extends StatelessWidget {
         ],
       ),
     );
-    if (onTap == null) return tile;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(borderRadius: radius, onTap: onTap, child: tile),
+    // A tappable tile is announced as a button, with its selected state.
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      selected: onTap != null ? selected : null,
+      hint: semanticsHint,
+      child: onTap == null
+          ? tile
+          : Material(
+              type: MaterialType.transparency,
+              child: InkWell(borderRadius: radius, onTap: onTap, child: tile),
+            ),
     );
   }
 }

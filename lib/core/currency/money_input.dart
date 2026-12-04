@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 /// Parsing/formatting for money text fields (accepts "2.50" or "2,50").
 class MoneyInput {
   const MoneyInput._();
@@ -10,6 +12,12 @@ class MoneyInput {
     if (value == null || value < 0) return null;
     return (value * 100).round();
   }
+
+  /// Digits with at most one decimal mark ("." or ","): typed letters and
+  /// a second point are dropped as they are typed.
+  static final List<TextInputFormatter> formatters = [
+    FilteringTextInputFormatter.allow(RegExp(r'^\d*[.,]?\d*')),
+  ];
 
   static String format(int cents) => (cents / 100).toStringAsFixed(2);
 

@@ -135,6 +135,7 @@ class _ReceiptLogoCardState extends ConsumerState<ReceiptLogoCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SegmentedButton<String>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(value: 'default', label: Text('Default')),
                       ButtonSegment(value: 'custom', label: Text('Uploaded')),
@@ -167,6 +168,7 @@ class _ReceiptLogoCardState extends ConsumerState<ReceiptLogoCard> {
             Text('Print style', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             SegmentedButton<LogoPrintStyle>(
+              showSelectedIcon: false,
               segments: [
                 for (final s in LogoPrintStyle.values)
                   ButtonSegment(value: s, label: Text(s.label)),

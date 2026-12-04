@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/customer.dart';
@@ -84,6 +85,9 @@ class _CustomerFormDialogState extends ConsumerState<CustomerFormDialog> {
       int maxLines = 1,
       String? Function(String?)? validator,
       bool autofocus = false,
+      TextInputType? keyboardType,
+      List<TextInputFormatter>? inputFormatters,
+      bool last = false,
     }) => Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
@@ -93,6 +97,10 @@ class _CustomerFormDialogState extends ConsumerState<CustomerFormDialog> {
         minLines: 1,
         maxLines: maxLines,
         validator: validator,
+        keyboardType: keyboardType,
+        inputFormatters: inputFormatters,
+        // Next through the form; the last field (notes) keeps new lines.
+        textInputAction: last ? null : TextInputAction.next,
         decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
       ),
     );
@@ -121,11 +129,16 @@ class _CustomerFormDialogState extends ConsumerState<CustomerFormDialog> {
                   'Phone',
                   Icons.phone_outlined,
                   key: const Key('customerPhoneField'),
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\- ()]')),
+                  ],
                 ),
                 field(
                   _email,
                   'Email',
                   Icons.email_outlined,
+                  keyboardType: TextInputType.emailAddress,
                   validator: (v) {
                     final text = (v ?? '').trim();
                     if (text.isEmpty) return null;
@@ -136,7 +149,7 @@ class _CustomerFormDialogState extends ConsumerState<CustomerFormDialog> {
                 ),
                 field(_address, 'Address', Icons.home_outlined, maxLines: 3),
                 field(_taxId, 'Tax ID', Icons.badge_outlined),
-                field(_notes, 'Notes', Icons.notes, maxLines: 3),
+                field(_notes, 'Notes', Icons.notes, maxLines: 3, last: true),
               ],
             ),
           ),

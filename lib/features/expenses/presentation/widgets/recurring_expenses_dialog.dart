@@ -51,63 +51,97 @@ class RecurringExpensesDialog extends ConsumerWidget {
                       categoryName(item.categoryId),
                       if (item.vendor != null) item.vendor!,
                     ].join(' · ');
-                    return ListTile(
-                      leading: Switch(
-                        value: item.isActive,
-                        onChanged: (active) => viewModel.saveRecurring(
-                          item.copyWith(isActive: active),
-                        ),
-                      ),
-                      title: Text(title),
-                      subtitle: Text(
-                        '${item.frequency.label} · '
-                        '${item.isActive ? 'next ${DateFormat.yMMMd().format(item.nextDueDate)}' : 'paused'}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    final theme = Theme.of(context);
+                    // Name and amount, then the schedule, then the controls:
+                    // nothing squeezes the name when the text is large.
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 8,
+                            children: [
+                              Text(title, style: theme.textTheme.titleSmall),
+                              Text(
+                                CurrencyFormatter.formatCents(
+                                  item.amountCents,
+                                  currency: currency,
+                                ),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
                           Text(
-                            CurrencyFormatter.formatCents(
-                              item.amountCents,
-                              currency: currency,
+                            '${item.frequency.label} · '
+                            '${item.isActive ? 'next ${DateFormat.yMMMd().format(item.nextDueDate)}' : 'paused'}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                            style: Theme.of(context).textTheme.titleSmall,
                           ),
-                          IconButton(
-                            tooltip: 'Edit',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _edit(context, viewModel, item),
-                          ),
-                          IconButton(
-                            tooltip: 'Delete',
-                            icon: const Icon(Icons.delete_outline),
-                            onPressed: () async {
-                              final confirmed = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Delete recurring expense'),
-                                  content: const Text(
-                                    'Future occurrences stop. Expenses already '
-                                    'recorded are kept.',
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, false),
-                                      child: const Text('Cancel'),
+                          Row(
+                            children: [
+                              // The switch is read out with its label.
+                              MergeSemantics(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Switch(
+                                      value: item.isActive,
+                                      onChanged: (active) =>
+                                          viewModel.saveRecurring(
+                                            item.copyWith(isActive: active),
+                                          ),
                                     ),
-                                    FilledButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, true),
-                                      child: const Text('Delete'),
-                                    ),
+                                    const SizedBox(width: 8),
+                                    const Text('Active'),
                                   ],
                                 ),
-                              );
-                              if (confirmed == true) {
-                                await viewModel.deleteRecurring(item.id);
-                              }
-                            },
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                tooltip: 'Edit recurring $title',
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () =>
+                                    _edit(context, viewModel, item),
+                              ),
+                              IconButton(
+                                tooltip: 'Delete recurring $title',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () async {
+                                  final confirmed = await showDialog<bool>(
+                                    context: context,
+                                    builder: (context) => AlertDialog(
+                                      title: const Text(
+                                        'Delete recurring expense',
+                                      ),
+                                      content: const Text(
+                                        'Future occurrences stop. Expenses already '
+                                        'recorded are kept.',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, false),
+                                          child: const Text('Cancel'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context, true),
+                                          child: const Text('Delete'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirmed == true) {
+                                    await viewModel.deleteRecurring(item.id);
+                                  }
+                                },
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -178,10 +212,13 @@ class _RecurringEditDialogState extends State<_RecurringEditDialog> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
+                inputFormatters: MoneyInput.formatters,
                 validator: MoneyInput.positiveValidator,
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<RecurrenceFrequency>(
+                // Large text: the choice shortens instead of overflowing.
+                isExpanded: true,
                 initialValue: _frequency,
                 decoration: const InputDecoration(labelText: 'Repeats'),
                 items: [

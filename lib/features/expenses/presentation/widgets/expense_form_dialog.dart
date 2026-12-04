@@ -13,6 +13,7 @@ import '../../../../core/storage/open_file.dart';
 import '../../../checkout/domain/payment.dart';
 import '../../domain/expense.dart';
 import '../expense_providers.dart';
+import '../../../../app/widgets/responsive.dart';
 
 /// Add or edit an expense. Returns true when saved.
 Future<bool?> showExpenseFormDialog(BuildContext context, {Expense? expense}) {
@@ -38,6 +39,13 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
   late final TextEditingController _vendor;
   late final TextEditingController _reference;
   late final TextEditingController _note;
+
+  // Next on the keyboard: amount, tax, vendor, bill number, note. Explicit
+  // so it skips the dropdowns, which would close the keyboard.
+  final _taxFocus = FocusNode();
+  final _vendorFocus = FocusNode();
+  final _referenceFocus = FocusNode();
+  final _noteFocus = FocusNode();
   late DateTime _date;
   String? _categoryId;
   late PaymentMethod _method;
@@ -70,6 +78,9 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
   void dispose() {
     for (final c in [_amount, _tax, _vendor, _reference, _note]) {
       c.dispose();
+    }
+    for (final f in [_taxFocus, _vendorFocus, _referenceFocus, _noteFocus]) {
+      f.dispose();
     }
     super.dispose();
   }
@@ -191,153 +202,154 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
         .toList();
 
     return AlertDialog(
+      // Phones: narrow margins so labels have room, also with large text.
+      insetPadding: Breakpoints.isCompact(context)
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       title: Text(_isEditing ? 'Edit expense' : 'Add expense'),
       content: SizedBox(
         width: 520,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
+            // Room for the first field's floating label.
+            padding: const EdgeInsets.only(top: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: _pickDate,
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Date',
-                            prefixIcon: Icon(Icons.event_outlined),
-                          ),
-                          child: Text(DateFormat.yMMMd().format(_date)),
+                _FieldPair(
+                  first: Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: _pickDate,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Date',
+                          prefixIcon: Icon(Icons.event_outlined),
                         ),
+                        child: Text(DateFormat.yMMMd().format(_date)),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        key: const Key('expenseCategoryField'),
-                        initialValue: _categoryId,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Category',
-                          prefixIcon: Icon(Icons.category_outlined),
-                        ),
-                        items: [
-                          for (final c in choices)
-                            DropdownMenuItem(
-                              value: c.id,
-                              child: Row(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 6,
-                                    backgroundColor: Color(c.color),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      c.name,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
+                  ),
+                  second: DropdownButtonFormField<String>(
+                    key: const Key('expenseCategoryField'),
+                    initialValue: _categoryId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Category',
+                      prefixIcon: Icon(Icons.category_outlined),
+                    ),
+                    items: [
+                      for (final c in choices)
+                        DropdownMenuItem(
+                          value: c.id,
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 6,
+                                backgroundColor: Color(c.color),
                               ),
-                            ),
-                        ],
-                        validator: (v) =>
-                            v == null ? 'Choose a category.' : null,
-                        onChanged: (v) => setState(() => _categoryId = v),
-                      ),
-                    ),
-                  ],
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  c.name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                    validator: (v) => v == null ? 'Choose a category.' : null,
+                    onChanged: (v) => setState(() => _categoryId = v),
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        key: const Key('expenseAmountField'),
-                        controller: _amount,
-                        autofocus: !_isEditing,
-                        decoration: const InputDecoration(
-                          labelText: 'Amount (incl. tax)',
-                          prefixIcon: Icon(Icons.payments_outlined),
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: MoneyInput.positiveValidator,
-                      ),
+                _FieldPair(
+                  first: TextFormField(
+                    key: const Key('expenseAmountField'),
+                    controller: _amount,
+                    autofocus: !_isEditing,
+                    decoration: const InputDecoration(
+                      labelText: 'Amount (incl. tax)',
+                      prefixIcon: Icon(Icons.payments_outlined),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        controller: _tax,
-                        decoration: const InputDecoration(
-                          labelText: 'Tax included (optional)',
-                          prefixIcon: Icon(Icons.percent),
-                        ),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        validator: (value) {
-                          final error = MoneyInput.optionalValidator(value);
-                          if (error != null) return error;
-                          final tax = MoneyInput.parse(value) ?? 0;
-                          final amount = MoneyInput.parse(_amount.text) ?? 0;
-                          return tax > amount
-                              ? 'Tax cannot exceed the amount.'
-                              : null;
-                        },
-                      ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                  ],
+                    inputFormatters: MoneyInput.formatters,
+                    validator: MoneyInput.positiveValidator,
+                    textInputAction: TextInputAction.next,
+                    onEditingComplete: _taxFocus.requestFocus,
+                  ),
+                  second: TextFormField(
+                    controller: _tax,
+                    focusNode: _taxFocus,
+                    textInputAction: TextInputAction.next,
+                    onEditingComplete: _vendorFocus.requestFocus,
+                    decoration: const InputDecoration(
+                      labelText: 'Tax (optional)',
+                      hintText: 'Tax part of the amount',
+                      prefixIcon: Icon(Icons.receipt_long_outlined),
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: MoneyInput.formatters,
+                    validator: (value) {
+                      final error = MoneyInput.optionalValidator(value);
+                      if (error != null) return error;
+                      final tax = MoneyInput.parse(value) ?? 0;
+                      final amount = MoneyInput.parse(_amount.text) ?? 0;
+                      return tax > amount
+                          ? 'Tax cannot exceed the amount.'
+                          : null;
+                    },
+                  ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<PaymentMethod>(
-                        initialValue: _method,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Paid by',
-                          prefixIcon: Icon(Icons.account_balance_wallet),
-                        ),
-                        items: [
-                          for (final m in PaymentMethod.values)
-                            DropdownMenuItem(value: m, child: Text(m.label)),
-                        ],
-                        onChanged: (m) =>
-                            setState(() => _method = m ?? _method),
-                      ),
+                _FieldPair(
+                  first: DropdownButtonFormField<PaymentMethod>(
+                    initialValue: _method,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Paid by',
+                      prefixIcon: Icon(Icons.account_balance_wallet),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        key: const Key('expenseVendorField'),
-                        controller: _vendor,
-                        decoration: const InputDecoration(
-                          labelText: 'Paid to / vendor',
-                          prefixIcon: Icon(Icons.store_outlined),
-                        ),
-                      ),
+                    items: [
+                      for (final m in PaymentMethod.values)
+                        DropdownMenuItem(value: m, child: Text(m.label)),
+                    ],
+                    onChanged: (m) => setState(() => _method = m ?? _method),
+                  ),
+                  second: TextFormField(
+                    key: const Key('expenseVendorField'),
+                    controller: _vendor,
+                    focusNode: _vendorFocus,
+                    textInputAction: TextInputAction.next,
+                    onEditingComplete: _referenceFocus.requestFocus,
+                    decoration: const InputDecoration(
+                      labelText: 'Paid to / vendor',
+                      prefixIcon: Icon(Icons.store_outlined),
                     ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _reference,
+                  focusNode: _referenceFocus,
+                  textInputAction: TextInputAction.next,
+                  onEditingComplete: _noteFocus.requestFocus,
                   decoration: const InputDecoration(
-                    labelText: 'Bill / reference number',
+                    labelText: 'Bill / ref. number',
                     prefixIcon: Icon(Icons.tag),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _note,
+                  focusNode: _noteFocus,
                   minLines: 1,
                   maxLines: 3,
                   decoration: const InputDecoration(
@@ -395,6 +407,8 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                 if (!_isEditing) ...[
                   const SizedBox(height: 12),
                   DropdownButtonFormField<RecurrenceFrequency?>(
+                    // Large text: the choice shortens instead of overflowing.
+                    isExpanded: true,
                     key: const Key('expenseRepeatField'),
                     initialValue: _repeat,
                     decoration: const InputDecoration(
@@ -403,6 +417,7 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
                       helperText:
                           'Recurring expenses are added automatically on '
                           'each due date.',
+                      helperMaxLines: 3,
                     ),
                     items: [
                       const DropdownMenuItem(
@@ -439,6 +454,37 @@ class _ExpenseFormDialogState extends ConsumerState<ExpenseFormDialog> {
           label: const Text('Save'),
         ),
       ],
+    );
+  }
+}
+
+/// Two fields side by side, or one above the other when the dialog is too
+/// narrow for their labels (a phone held upright).
+class _FieldPair extends StatelessWidget {
+  const _FieldPair({required this.first, required this.second});
+
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 480) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, const SizedBox(height: 12), second],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: 12),
+            Expanded(child: second),
+          ],
+        );
+      },
     );
   }
 }

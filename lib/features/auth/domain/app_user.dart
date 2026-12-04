@@ -6,9 +6,13 @@ enum Permission {
   /// The Settings screen itself (which tabs show depends on the others).
   openSettings,
 
-  /// Settings → Business, Payment options, Modules, and the receipt logo on
-  /// the Printer tab; on the Data tab, restore and choosing the backup folder.
+  /// Settings → Business, Payment options, and the receipt logo on the
+  /// Printer tab; on the Data tab, restore and choosing the backup folder.
   configureSystem,
+
+  /// Settings → Modules: turn whole screens and the payment screen on or
+  /// off. Installer only, also on phones where the admin sets the system up.
+  configureModules,
 
   /// Settings → Printer: bill receipt template and printer size.
   configureReceipt,
@@ -45,6 +49,7 @@ enum UserRole {
   installer('Installer', [
     Permission.openSettings,
     Permission.configureSystem,
+    Permission.configureModules,
     Permission.configureReceipt,
     Permission.backupData,
     Permission.manageTax,

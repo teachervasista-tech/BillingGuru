@@ -8,6 +8,7 @@ import '../../../../core/currency/currency_formatter.dart';
 import '../../../../core/currency/currency_provider.dart';
 import '../../../../core/export/csv_export.dart';
 import '../../../../core/period/date_range.dart';
+import '../../../../core/settings/app_settings_provider.dart';
 import '../../../../core/storage/open_file.dart';
 import '../../domain/expense.dart';
 import '../expense_providers.dart';
@@ -159,7 +160,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               // search box gets a row of its own.
               if (largeText) ...[
                 SearchBox(child: searchField),
-                const SizedBox(height: 4),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -176,7 +177,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   ],
                 ),
                 if (compact) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: period,
@@ -185,8 +186,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               ],
               if (asyncState.value case final state?) ...[
                 const SizedBox(height: 8),
-                _MonthCategoryTotals(
+                _PeriodCategoryTotals(
                   state: state,
+                  scroll: compact,
                   onCategoryTap: (id) =>
                       viewModel.setCategory(state.categoryId == id ? null : id),
                 ),
@@ -230,15 +232,19 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         state.categoryId == id ? null : id,
                       ),
                     );
-                    // Phones: total on top, spend by category in a sheet.
+                    // Phones: the strip above already shows the period
+                    // total, so one line here (count, over-budget warning)
+                    // and spend by category in a sheet.
                     if (compact) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          total,
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
+                          _CompactTotal(
+                            label: total.label,
+                            amount: total.amount,
+                            count: total.count,
+                            overBudget: total.overBudget,
+                            categoriesButton: TextButton.icon(
                               onPressed: () => showModalBottomSheet<void>(
                                 context: context,
                                 isScrollControlled: true,
@@ -270,9 +276,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                 ),
                               ),
                               icon: const Icon(Icons.pie_chart_outline),
-                              label: const Text('Spend by category'),
+                              label: const Text('By category'),
                             ),
                           ),
+                          const SizedBox(height: 4),
                           Expanded(child: _ExpenseList(state: state)),
                         ],
                       );
@@ -313,49 +320,76 @@ Map<String, int> _totalsByCategory(ExpensesState state) {
   return Map.fromEntries(sorted);
 }
 
-/// This month's spending: the total, then one tile per category (tap to
-/// show only that category). Always the current month, whatever period the
-/// list below shows.
-class _MonthCategoryTotals extends ConsumerWidget {
-  const _MonthCategoryTotals({
+/// Spending in the selected period: the total, then one tile per category
+/// (tap to show only that category).
+class _PeriodCategoryTotals extends ConsumerWidget {
+  const _PeriodCategoryTotals({
     required this.state,
     required this.onCategoryTap,
+    this.scroll = false,
   });
 
   final ExpensesState state;
   final ValueChanged<String> onCategoryTap;
 
+  /// Phones: one row that scrolls sideways, so many categories do not push
+  /// the list down.
+  final bool scroll;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currency = ref.watch(currencyProvider);
+    final startMonth = ref.watch(
+      appSettingsProvider.select((s) => s.financialYearStartMonth),
+    );
     String money(int cents) =>
         CurrencyFormatter.formatCents(cents, currency: currency);
 
+    final tiles = <Widget>[
+      SummaryTile(
+        key: const Key('expensePeriodTotal'),
+        label: state.period.label(
+          DateTime.now(),
+          financialYearStartMonth: startMonth,
+        ),
+        value: money(state.periodTotalCents),
+        icon: Icons.calendar_month_outlined,
+        emphasis: true,
+      ),
+      for (final spend in state.periodSpend)
+        SummaryTile(
+          key: Key('expensePeriodTotal-${spend.category.id}'),
+          label: spend.category.name,
+          value: money(spend.spentCents),
+          icon: spend.isOverBudget ? Icons.warning_amber : Icons.circle,
+          iconColor: spend.isOverBudget
+              ? Theme.of(context).colorScheme.error
+              : Color(spend.category.color),
+          selected: state.categoryId == spend.category.id,
+          onTap: () => onCategoryTap(spend.category.id),
+          semanticsHint: spend.isOverBudget ? 'Over budget' : null,
+        ),
+    ];
+    if (scroll) {
+      return SingleChildScrollView(
+        key: const Key('expensePeriodTotals'),
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (i, tile) in tiles.indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              tile,
+            ],
+          ],
+        ),
+      );
+    }
     return Wrap(
-      key: const Key('expenseMonthTotals'),
+      key: const Key('expensePeriodTotals'),
       spacing: 8,
       runSpacing: 6,
-      children: [
-        SummaryTile(
-          key: const Key('expenseMonthTotal'),
-          label: 'This month',
-          value: money(state.monthTotalCents),
-          icon: Icons.calendar_month_outlined,
-          emphasis: true,
-        ),
-        for (final spend in state.monthSpend)
-          SummaryTile(
-            key: Key('expenseMonthTotal-${spend.category.id}'),
-            label: spend.category.name,
-            value: money(spend.spentCents),
-            icon: spend.isOverBudget ? Icons.warning_amber : Icons.circle,
-            iconColor: spend.isOverBudget
-                ? Theme.of(context).colorScheme.error
-                : Color(spend.category.color),
-            selected: state.categoryId == spend.category.id,
-            onTap: () => onCategoryTap(spend.category.id),
-          ),
-      ],
+      children: tiles,
     );
   }
 }
@@ -419,6 +453,77 @@ class _TotalCard extends StatelessWidget {
   }
 }
 
+/// Phones: the total on one line (it wraps with large text), the number of
+/// expenses, any over-budget warning, and the spend-by-category button.
+class _CompactTotal extends StatelessWidget {
+  const _CompactTotal({
+    required this.label,
+    required this.amount,
+    required this.count,
+    required this.overBudget,
+    required this.categoriesButton,
+  });
+
+  final String label;
+  final String amount;
+  final int count;
+  final int overBudget;
+  final Widget categoriesButton;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        MergeSemantics(
+          child: Wrap(
+            spacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(label, style: theme.textTheme.bodyMedium),
+              Text(
+                amount,
+                key: const Key('expensesTotal'),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                '$count expense${count == 1 ? '' : 's'}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (overBudget > 0)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.warning_amber,
+                      size: 18,
+                      color: theme.colorScheme.error,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$overBudget over budget',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        categoriesButton,
+      ],
+    );
+  }
+}
+
 class _ExpenseList extends ConsumerWidget {
   const _ExpenseList({required this.state});
 
@@ -473,6 +578,7 @@ class ExpenseTile extends ConsumerWidget {
       expense.paymentMethod.label,
       if (expense.referenceNo != null) '#${expense.referenceNo}',
     ].join(' · ');
+    final name = expense.vendor ?? category?.name ?? 'Expense';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 4),
@@ -485,9 +591,21 @@ class ExpenseTile extends ConsumerWidget {
             expense.recurringId != null ? Icons.repeat : Icons.receipt_long,
           ),
         ),
-        title: Text(
-          expense.vendor ?? category?.name ?? 'Expense',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        // The amount sits on the name's line, so the details below get the
+        // full width (large text no longer squeezes them to a word a line).
+        title: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          children: [
+            Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              CurrencyFormatter.formatCents(
+                expense.amountCents,
+                currency: currency,
+              ),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ],
         ),
         subtitle: Text(
           expense.note == null ? details : '$details\n${expense.note}',
@@ -496,21 +614,14 @@ class ExpenseTile extends ConsumerWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              CurrencyFormatter.formatCents(
-                expense.amountCents,
-                currency: currency,
-              ),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
             if (expense.attachmentPath != null)
               IconButton(
-                tooltip: 'Open receipt',
+                tooltip: 'Open receipt for $name',
                 icon: const Icon(Icons.attach_file),
                 onPressed: () => openWithSystem(expense.attachmentPath!),
               ),
             IconButton(
-              tooltip: 'Delete expense',
+              tooltip: 'Delete expense $name',
               icon: const Icon(Icons.delete_outline),
               onPressed: () async {
                 final confirmed = await showDialog<bool>(

@@ -65,6 +65,7 @@ class _AddUserDialogState extends ConsumerState<AddUserDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SegmentedButton<UserRole>(
+                showSelectedIcon: false,
                 segments: [
                   for (final role in UserRole.assignable)
                     ButtonSegment(value: role, label: Text(role.label)),
@@ -87,12 +88,14 @@ class _AddUserDialogState extends ConsumerState<AddUserDialog> {
                 controller: _name,
                 autofocus: true,
                 decoration: const InputDecoration(labelText: 'Full name'),
+                textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 key: const Key('newUserUsername'),
                 controller: _username,
                 decoration: const InputDecoration(labelText: 'Username'),
+                textInputAction: TextInputAction.next,
                 validator: UserService.validateUsername,
               ),
               const SizedBox(height: 12),
@@ -105,6 +108,11 @@ class _AddUserDialogState extends ConsumerState<AddUserDialog> {
                   helperText: 'They can change it after signing in.',
                 ),
                 validator: UserService.validatePassword,
+                // Done creates the user; a failed check keeps the keyboard.
+                textInputAction: TextInputAction.done,
+                onEditingComplete: () {
+                  if (!_busy) _save();
+                },
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
@@ -163,6 +171,12 @@ class _PasswordDialogState extends State<PasswordDialog> {
     super.dispose();
   }
 
+  void _submit() {
+    if (_formKey.currentState!.validate()) {
+      Navigator.pop(context, (_current.text, _password.text));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -182,6 +196,7 @@ class _PasswordDialogState extends State<PasswordDialog> {
                   decoration: const InputDecoration(
                     labelText: 'Current password',
                   ),
+                  textInputAction: TextInputAction.next,
                   validator: (v) => (v ?? '').isEmpty ? 'Required.' : null,
                 ),
                 const SizedBox(height: 12),
@@ -191,6 +206,7 @@ class _PasswordDialogState extends State<PasswordDialog> {
                 obscureText: true,
                 autofocus: !widget.requireCurrent,
                 decoration: const InputDecoration(labelText: 'New password'),
+                textInputAction: TextInputAction.next,
                 validator: UserService.validatePassword,
               ),
               const SizedBox(height: 12),
@@ -202,6 +218,8 @@ class _PasswordDialogState extends State<PasswordDialog> {
                 ),
                 validator: (v) =>
                     v != _password.text ? 'Passwords do not match.' : null,
+                textInputAction: TextInputAction.done,
+                onEditingComplete: _submit,
               ),
             ],
           ),
@@ -212,14 +230,7 @@ class _PasswordDialogState extends State<PasswordDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
-        FilledButton(
-          onPressed: () {
-            if (_formKey.currentState!.validate()) {
-              Navigator.pop(context, (_current.text, _password.text));
-            }
-          },
-          child: const Text('Save'),
-        ),
+        FilledButton(onPressed: _submit, child: const Text('Save')),
       ],
     );
   }

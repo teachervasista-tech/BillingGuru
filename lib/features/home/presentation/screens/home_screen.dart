@@ -41,8 +41,11 @@ class HomeScreen extends ConsumerWidget {
       // Scrolls on short screens and with large text.
       body: Center(
         child: SingleChildScrollView(
+          // Full width whatever the logo and text; grows downwards with
+          // longer text.
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 520),
+            key: const Key('homeCard'),
+            width: double.infinity,
             margin: Breakpoints.pagePadding(context),
             padding: EdgeInsets.all(Breakpoints.isCompact(context) ? 20 : 32),
             decoration: BoxDecoration(

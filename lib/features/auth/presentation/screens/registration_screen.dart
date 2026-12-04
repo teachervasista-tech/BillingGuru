@@ -277,7 +277,9 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               else
                 const SizedBox.shrink(),
               const SizedBox(width: 8),
+              // Twice Back's share, so "Create account" stays on one line.
               Flexible(
+                flex: 2,
                 child: FilledButton.icon(
                   key: Key(_isLastStep ? 'regSubmit' : 'regNext'),
                   onPressed: _busy ? null : _next,
@@ -401,12 +403,16 @@ class _RegistrationScreenState extends ConsumerState<RegistrationScreen> {
               decoration: InputDecoration(
                 labelText: 'Password',
                 prefixIcon: const Icon(Icons.lock_outline),
-                suffixIcon: IconButton(
-                  tooltip: _obscure ? 'Show password' : 'Hide password',
-                  icon: Icon(
-                    _obscure ? Icons.visibility : Icons.visibility_off,
+                // Out of the keyboard's Next order, so Next goes on to
+                // Repeat password instead of this button. Taps still work.
+                suffixIcon: ExcludeFocus(
+                  child: IconButton(
+                    tooltip: _obscure ? 'Show password' : 'Hide password',
+                    icon: Icon(
+                      _obscure ? Icons.visibility : Icons.visibility_off,
+                    ),
+                    onPressed: () => setState(() => _obscure = !_obscure),
                   ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
                 ),
               ),
               validator: UserService.validatePassword,

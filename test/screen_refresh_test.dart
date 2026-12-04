@@ -2,10 +2,12 @@ import 'package:billing_guru/app/widgets/copyright_banner.dart';
 import 'package:billing_guru/app/widgets/responsive.dart';
 import 'package:billing_guru/app/widgets/search_box.dart';
 import 'package:billing_guru/core/settings/app_settings_provider.dart';
+import 'package:billing_guru/features/dashboard/presentation/screens/dashboard_screen.dart';
 import 'package:billing_guru/features/expenses/presentation/screens/expenses_screen.dart';
 import 'package:billing_guru/features/home/presentation/screens/home_screen.dart';
 import 'package:billing_guru/features/products/data/models/product.dart';
 import 'package:billing_guru/features/products/presentation/widgets/product_list_item.dart';
+import 'package:billing_guru/features/reports/presentation/providers/report_providers.dart';
 import 'package:billing_guru/features/sales/data/models/sale_summary.dart';
 import 'package:billing_guru/features/sales/presentation/screens/sales_history_screen.dart';
 import 'package:billing_guru/features/settings/presentation/widgets/business_settings_tab.dart';
@@ -72,6 +74,69 @@ void main() {
     expect(find.text('Asha Stores'), findsOneWidget);
     expect(find.text('Fresh groceries since 1998'), findsOneWidget);
   });
+
+  testWidgets('Home card fills the width and grows downwards with text', (
+    tester,
+  ) async {
+    final container = await pump(tester, const HomeScreen());
+    final card = find.byKey(const Key('homeCard'));
+    final short = tester.getSize(card);
+    // The full width less the page margins, whatever the text.
+    expect(short.width, greaterThan(1200 - 2 * 32 - 1));
+
+    await container
+        .read(appSettingsProvider.notifier)
+        .update(
+          (s) => s.copyWith(
+            business: s.business.copyWith(
+              description: List.filled(40, 'Fresh groceries').join(' '),
+            ),
+          ),
+        );
+    await tester.pumpAndSettle();
+    final long = tester.getSize(card);
+    expect(long.width, short.width);
+    expect(long.height, greaterThan(short.height));
+  });
+
+  for (final size in const [Size(1200, 900), Size(390, 844)]) {
+    testWidgets('Dashboard period labels stay on one line at '
+        '${size.width.toInt()} px', (tester) async {
+      await pump(tester, const DashboardScreen(), size: size);
+      final selector = find.byKey(const Key('reportPeriodSelector'));
+      double lineHeight(String label) => tester
+          .getSize(find.descendant(of: selector, matching: find.text(label)))
+          .height;
+      final oneLine = lineHeight(ReportPeriodType.today.label);
+
+      double offset() => tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .pixels;
+
+      for (final type in ReportPeriodType.values) {
+        await tester.ensureVisible(
+          find.descendant(of: selector, matching: find.text(type.label)),
+        );
+        await tester.pumpAndSettle();
+        final before = offset();
+        await tester.tap(
+          find.descendant(of: selector, matching: find.text(type.label)),
+        );
+        await tester.pumpAndSettle();
+        // The page stays where it was while the new period loads.
+        expect(offset(), before, reason: type.label);
+        expect(lineHeight(type.label), oneLine, reason: type.label);
+      }
+    });
+  }
 
   testWidgets('other screens have no copyright line or page heading', (
     tester,

@@ -19,6 +19,14 @@ class SearchBox extends StatelessWidget {
     ),
   );
 
+  /// For a Row: fills the room left by the other children, without the
+  /// [searchFieldMaxWidth] cap.
+  static Widget expandedInRow(Widget child) =>
+      Expanded(child: _Compact(child: child));
+
+  /// For a Column: the full width, without the [searchFieldMaxWidth] cap.
+  static Widget fullWidth(Widget child) => _Compact(child: child);
+
   @override
   Widget build(BuildContext context) => Align(
     alignment: AlignmentDirectional.centerStart,

@@ -385,6 +385,7 @@ class BusinessSettingsFormState extends ConsumerState<BusinessSettingsForm> {
                 'How often the invoice counter restarts at 1. '
                 'Next invoice looks like ${sequence.format(now, 1)}.',
             child: SegmentedButton<InvoiceSequenceReset>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(
                   value: InvoiceSequenceReset.daily,
@@ -420,6 +421,7 @@ class BusinessSettingsFormState extends ConsumerState<BusinessSettingsForm> {
                     labelText: 'Low-stock threshold',
                     prefixIcon: Icon(Icons.warning_amber_outlined),
                     helperText: 'Products at or below this are flagged.',
+                    helperMaxLines: 2,
                   ),
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],

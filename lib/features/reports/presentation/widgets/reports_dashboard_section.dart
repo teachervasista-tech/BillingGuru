@@ -35,6 +35,10 @@ class _ReportsDashboardSectionState
     extends ConsumerState<ReportsDashboardSection> {
   ReportPeriodType _periodType = ReportPeriodType.last7Days;
 
+  /// The last report shown. While another period loads it stays on screen,
+  /// so the list (and its scroll position) is not swapped for a spinner.
+  ReportData? _lastReport;
+
   @override
   Widget build(BuildContext context) {
     final selectedCurrency = ref.watch(currencyProvider);
@@ -45,23 +49,27 @@ class _ReportsDashboardSectionState
     final filter = ReportFilter(type: _periodType);
 
     final reportAsync = ref.watch(reportProvider(filter));
+    if (reportAsync.hasError && !reportAsync.isLoading) {
+      return _ReportErrorCard(
+        error: reportAsync.error!,
+        onRetry: () async {
+          final _ = await ref.refresh(reportProvider(filter).future);
+        },
+      );
+    }
+    final loaded = reportAsync.value;
+    if (loaded != null) _lastReport = loaded;
+    final report = loaded ?? _lastReport;
+    if (report == null) {
+      return const SizedBox(
+        height: 280,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final reloading = loaded == null;
 
-    return reportAsync.when(
-      loading: () {
-        return const SizedBox(
-          height: 280,
-          child: Center(child: CircularProgressIndicator()),
-        );
-      },
-      error: (error, stackTrace) {
-        return _ReportErrorCard(
-          error: error,
-          onRetry: () async {
-            final _ = await ref.refresh(reportProvider(filter).future);
-          },
-        );
-      },
-      data: (report) {
+    return Builder(
+      builder: (context) {
         final compactPadding = MediaQuery.sizeOf(context).width < 600;
         return ListView(
           key: const PageStorageKey<String>('dashboard-reports'),
@@ -92,7 +100,17 @@ class _ReportsDashboardSectionState
                   });
                 },
               ),
-              const SizedBox(height: 24),
+              // The same height either way, so nothing below moves.
+              SizedBox(
+                height: 24,
+                child: reloading
+                    ? const Align(
+                        key: Key('reportReloading'),
+                        alignment: Alignment.center,
+                        child: LinearProgressIndicator(minHeight: 2),
+                      )
+                    : null,
+              ),
             ],
 
             if (canSeeProfit)
@@ -152,22 +170,39 @@ class _ReportFilterSegmentedButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Scrolls sideways when the periods don't fit (phones, large text).
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SegmentedButton<ReportPeriodType>(
-        segments: [
-          for (final type in ReportPeriodType.values)
-            ButtonSegment(value: type, label: Text(type.label)),
-        ],
-        selected: {selectedType},
-        onSelectionChanged: (selected) {
-          if (selected.isEmpty) {
-            return;
-          }
+    // Fills the width when there is room; scrolls sideways when the periods
+    // don't fit (phones, large text). Labels stay on one line: no check mark
+    // on the selected period (its fill shows it), and no wrapping.
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        key: const Key('reportPeriodSelector'),
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: SegmentedButton<ReportPeriodType>(
+            showSelectedIcon: false,
+            segments: [
+              for (final type in ReportPeriodType.values)
+                ButtonSegment(
+                  value: type,
+                  label: Text(
+                    type.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.visible,
+                  ),
+                ),
+            ],
+            selected: {selectedType},
+            onSelectionChanged: (selected) {
+              if (selected.isEmpty) {
+                return;
+              }
 
-          onTypeChanged(selected.first);
-        },
+              onTypeChanged(selected.first);
+            },
+          ),
+        ),
       ),
     );
   }

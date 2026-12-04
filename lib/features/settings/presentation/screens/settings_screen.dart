@@ -26,6 +26,7 @@ import '../widgets/phone_pairing_tab.dart';
 import '../widgets/phone_sync_tab.dart';
 import '../widgets/business_settings_tab.dart';
 import '../widgets/data_settings_tab.dart';
+import '../widgets/modules_settings_tab.dart';
 import '../widgets/receipt_logo_card.dart';
 import '../../../../app/widgets/responsive.dart';
 import '../../../../app/navigation/app_navigation_shell.dart';
@@ -53,7 +54,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   List<String> _labels = const [];
 
   /// Remembered by label so the same tab stays selected when another tab
-  /// appears or disappears (e.g. toggling the Payment screen in Modules).
+  /// appears or disappears (e.g. turning Expenses off in Modules).
   String? _selectedLabel;
 
   void _onTabChanged() {
@@ -117,13 +118,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         PrinterSettingsTab(),
         Permission.configureReceipt,
       ),
-      if (features.checkoutEnabled)
-        const SettingsTab(
-          'Payment options',
-          Icons.payments_outlined,
-          _PaymentOptionsTab(),
-          system,
-        ),
+      // Always shown, whether or not the PoS uses the payment screen.
+      const SettingsTab(
+        'Payment options',
+        Icons.payments_outlined,
+        _PaymentOptionsTab(),
+        system,
+      ),
+      // Installer only: which screens the shop uses.
+      const SettingsTab(
+        'Modules',
+        Icons.apps_outlined,
+        ModulesSettingsTab(),
+        Permission.configureModules,
+      ),
       // Installer and admin (restore and backup folder: installer only).
       const SettingsTab(
         'Data',

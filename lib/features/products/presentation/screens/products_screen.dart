@@ -13,6 +13,8 @@ import '../widgets/product_category_pane.dart';
 import '../widgets/product_form_dialog.dart';
 import '../widgets/product_list_item.dart';
 import '../../../../app/widgets/search_box.dart';
+import '../../../../app/widgets/summary_tile.dart';
+import '../../../../app/widgets/totals_and_filter_row.dart';
 import '../../../../app/navigation/app_navigation_shell.dart';
 
 class ProductsScreen extends ConsumerStatefulWidget {
@@ -84,7 +86,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildSearchAndFilterRow(ref),
+                _buildTotalsAndFilterRow(productsAsync.value),
+                const SizedBox(height: 8),
+                _buildSearchRow(ref),
                 const SizedBox(height: 8),
                 Expanded(child: _buildProductBody(context, ref, productsAsync)),
               ],
@@ -111,7 +115,49 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     }
   }
 
-  Widget _buildSearchAndFilterRow(WidgetRef ref) {
+  /// Totals for the listed products (active or inactive) on the left, the
+  /// inactive filter on the right; the same layout as Inventory.
+  Widget _buildTotalsAndFilterRow(ProductState? state) {
+    final products = state == null
+        ? const <Product>[]
+        : _showInactive
+        ? state.inactiveProducts
+        : state.products;
+    final totalStock = products.fold<int>(
+      0,
+      (total, product) => total + product.stockQuantity,
+    );
+
+    return TotalsAndFilterRow(
+      tiles: [
+        SummaryTile(
+          key: const Key('productsCount'),
+          label: _showInactive ? 'Inactive products' : 'Products',
+          value: '${products.length}',
+          icon: Icons.sell_outlined,
+        ),
+        SummaryTile(
+          key: const Key('productsTotalStock'),
+          label: 'Total stock',
+          value: '$totalStock',
+          icon: Icons.widgets_outlined,
+        ),
+      ],
+      filter: FilterChip(
+        key: const Key('inactiveProductsChip'),
+        label: const Text('Inactive products'),
+        selected: _showInactive,
+        onSelected: (value) {
+          setState(() => _showInactive = value);
+          ref.read(productViewModelProvider.notifier).setShowInactive(value);
+        },
+      ),
+    );
+  }
+
+  /// The search field across the row, with Add beside it. With large text
+  /// Add moves under the search field.
+  Widget _buildSearchRow(WidgetRef ref) {
     final searchField = TextField(
       controller: _searchController,
       decoration: InputDecoration(
@@ -131,55 +177,33 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         ref.read(productViewModelProvider.notifier).search(value);
       },
     );
-    void setShowInactive(bool value) {
-      setState(() => _showInactive = value);
-      ref.read(productViewModelProvider.notifier).setShowInactive(value);
-    }
-
     final canAdd = ref.watch(canProvider(Permission.manageProducts));
+    if (!canAdd) return SearchBox.fullWidth(searchField);
 
-    // One row: search, the inactive filter and Add. Narrow screens use
-    // shorter labels so the search box keeps its room; with large text the
-    // search box gets a row of its own.
     return LayoutBuilder(
       builder: (context, constraints) {
         final narrow = constraints.maxWidth < 640;
-        final controls = [
-          FilterChip(
-            label: Text(narrow ? 'Inactive' : 'Inactive products'),
-            selected: _showInactive,
-            onSelected: setShowInactive,
-          ),
-          if (canAdd) ...[
-            const SizedBox(width: 8),
-            FilledButton.icon(
-              key: const Key('addProductButton'),
-              onPressed: () => _showAddProductDialog(context),
-              icon: const Icon(Icons.add),
-              label: Text(narrow ? 'Add' : 'Add product'),
-            ),
-          ],
-        ];
+        final addButton = FilledButton.icon(
+          key: const Key('addProductButton'),
+          onPressed: () => _showAddProductDialog(context),
+          icon: const Icon(Icons.add),
+          label: Text(narrow ? 'Add' : 'Add product'),
+        );
         if (_largeText(context)) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SearchBox(child: searchField),
+              SearchBox.fullWidth(searchField),
               const SizedBox(height: 4),
-              Wrap(
-                spacing: 0,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: controls,
-              ),
+              Align(alignment: Alignment.centerLeft, child: addButton),
             ],
           );
         }
         return Row(
           children: [
-            SearchBox.inRow(searchField),
+            SearchBox.expandedInRow(searchField),
             const SizedBox(width: 8),
-            ...controls,
+            addButton,
           ],
         );
       },

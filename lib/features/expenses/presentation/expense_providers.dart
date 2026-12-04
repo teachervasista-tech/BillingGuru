@@ -36,7 +36,6 @@ class ExpensesState {
     this.expenses = const [],
     this.categories = const [],
     this.spend = const [],
-    this.monthSpend = const [],
     this.period = PeriodPreset.month,
     this.categoryId,
     this.search = '',
@@ -47,11 +46,16 @@ class ExpensesState {
   final List<ExpenseCategory> categories;
   final List<CategorySpend> spend;
 
-  /// Spend per category in the current calendar month, whatever [period]
-  /// the list shows; only categories with spending.
-  final List<CategorySpend> monthSpend;
+  /// Spend per category in [period], only categories with spending; for
+  /// the totals strip at the top of the screen.
+  List<CategorySpend> get periodSpend => [
+    for (final s in spend)
+      if (s.spentCents > 0) s,
+  ];
 
-  int get monthTotalCents => monthSpend.fold(0, (sum, s) => sum + s.spentCents);
+  /// Spent across all categories in [period], whatever category or search
+  /// narrows the list.
+  int get periodTotalCents => spend.fold(0, (sum, s) => sum + s.spentCents);
 
   final PeriodPreset period;
   final String? categoryId;
@@ -103,21 +107,11 @@ class ExpensesViewModel extends AsyncNotifier<ExpensesState> {
       ),
       _service.getCategories(),
       _service.spendByCategory(range),
-      _service.spendByCategory(
-        PeriodPreset.month.rangeFor(
-          DateTime.now(),
-          financialYearStartMonth: fyStart,
-        ),
-      ),
     ]);
     return ExpensesState(
       expenses: results[0] as List<Expense>,
       categories: results[1] as List<ExpenseCategory>,
       spend: results[2] as List<CategorySpend>,
-      monthSpend: [
-        for (final s in results[3] as List<CategorySpend>)
-          if (s.spentCents > 0) s,
-      ],
       period: filters.period,
       categoryId: filters.categoryId,
       search: filters.search,

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/currency/money_input.dart';
 import '../../../checkout/domain/payment.dart';
+import '../../../../app/widgets/select_all_on_focus.dart';
 
 class StockAdjustmentDialog extends StatefulWidget {
   const StockAdjustmentDialog({
@@ -88,6 +90,7 @@ class _StockAdjustmentDialogState extends State<StockAdjustmentDialog> {
                 Text('Current stock: ${widget.currentStock}'),
                 const SizedBox(height: 16),
                 SegmentedButton<bool>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment<bool>(
                       value: true,
@@ -116,6 +119,7 @@ class _StockAdjustmentDialogState extends State<StockAdjustmentDialog> {
                     prefixIcon: Icon(Icons.numbers),
                   ),
                   keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   validator: (value) {
                     final quantity = int.tryParse(value?.trim() ?? '');
 
@@ -129,25 +133,33 @@ class _StockAdjustmentDialogState extends State<StockAdjustmentDialog> {
 
                     return null;
                   },
-                  onFieldSubmitted: (_) {
-                    _submit();
-                  },
+                  // Adding stock: Next goes on to unit cost and supplier.
+                  textInputAction: _isIncrease
+                      ? TextInputAction.next
+                      : TextInputAction.done,
+                  // Done saves; a failed check keeps the field and keyboard open.
+                  onEditingComplete: _isIncrease ? null : _submit,
                 ),
                 if (_isIncrease) ...[
                   const SizedBox(height: 12),
-                  TextFormField(
-                    key: const Key('unitCostField'),
+                  SelectAllOnFocus(
                     controller: _costController,
-                    decoration: const InputDecoration(
-                      labelText: 'Unit cost (optional)',
-                      helperText: 'Updates the average cost price.',
-                      prefixIcon: Icon(Icons.shopping_bag_outlined),
+                    child: TextFormField(
+                      key: const Key('unitCostField'),
+                      controller: _costController,
+                      decoration: const InputDecoration(
+                        labelText: 'Unit cost (optional)',
+                        helperText: 'Updates the average cost price.',
+                        prefixIcon: Icon(Icons.shopping_bag_outlined),
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: MoneyInput.formatters,
+                      validator: MoneyInput.optionalValidator,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
                     ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    validator: MoneyInput.optionalValidator,
-                    onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -156,6 +168,8 @@ class _StockAdjustmentDialogState extends State<StockAdjustmentDialog> {
                       labelText: 'Supplier (optional)',
                       prefixIcon: Icon(Icons.local_shipping_outlined),
                     ),
+                    textInputAction: TextInputAction.done,
+                    onEditingComplete: _submit,
                   ),
                   CheckboxListTile(
                     key: const Key('recordExpenseCheckbox'),

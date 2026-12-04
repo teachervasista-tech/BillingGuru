@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/currency/money_input.dart';
 import '../../core/database/migrations.dart';
+import 'select_all_on_focus.dart';
 
 /// Result of [CategoryEditDialog].
 class CategoryDraft {
@@ -66,20 +67,28 @@ class _CategoryEditDialogState extends State<CategoryEditDialog> {
                 controller: _name,
                 autofocus: true,
                 decoration: const InputDecoration(labelText: 'Name'),
+                // Next goes on to the budget when there is one.
+                textInputAction: widget.showBudget
+                    ? TextInputAction.next
+                    : TextInputAction.done,
                 validator: (v) =>
                     (v ?? '').trim().isEmpty ? 'Enter a name.' : null,
               ),
               if (widget.showBudget) ...[
                 const SizedBox(height: 12),
-                TextFormField(
+                SelectAllOnFocus(
                   controller: _budget,
-                  decoration: const InputDecoration(
-                    labelText: 'Monthly budget (optional)',
+                  child: TextFormField(
+                    controller: _budget,
+                    decoration: const InputDecoration(
+                      labelText: 'Monthly budget (optional)',
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: MoneyInput.formatters,
+                    validator: MoneyInput.optionalValidator,
                   ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: MoneyInput.optionalValidator,
                 ),
               ],
               const SizedBox(height: 16),

@@ -36,6 +36,7 @@ class CartSummary extends ConsumerWidget {
 
   Future<void> _printReceipt(BuildContext context, WidgetRef ref) async {
     final cart = ref.read(cartProvider);
+    final cartNotifier = ref.read(cartProvider.notifier);
     final Sale sale;
     try {
       sale = await ref
@@ -53,8 +54,11 @@ class CartSummary extends ConsumerWidget {
     final details = await ref.read(receiptBusinessDetailsProvider.future);
     final logo = await ref.read(receiptLogoProvider.future);
 
-    if (!context.mounted) return;
-    final printed = await showReceiptPrintDialog(
+    if (!context.mounted) {
+      cartNotifier.clear();
+      return;
+    }
+    await showReceiptPrintDialog(
       context,
       paperSize: ref.read(receiptPaperSizeProvider),
       sale: sale,
@@ -63,10 +67,10 @@ class CartSummary extends ConsumerWidget {
       businessDetails: details,
       logo: logo,
     );
-    if (printed) {
-      ref.read(cartProvider.notifier).clear();
-      if (inSheet && context.mounted) Navigator.of(context).pop();
-    }
+    // The sale is saved: empty the cart, printed or not, so pressing Print
+    // again cannot save the same sale twice.
+    cartNotifier.clear();
+    if (inSheet && context.mounted) Navigator.of(context).pop();
   }
 
   @override

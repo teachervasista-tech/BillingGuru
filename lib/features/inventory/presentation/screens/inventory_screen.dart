@@ -12,6 +12,7 @@ import '../view_models/inventory_view_model.dart';
 import '../widgets/inventory_list_item.dart';
 import '../../../../app/widgets/search_box.dart';
 import '../../../../app/widgets/summary_tile.dart';
+import '../../../../app/widgets/totals_and_filter_row.dart';
 import '../../../../app/navigation/app_navigation_shell.dart';
 
 class InventoryScreen extends ConsumerStatefulWidget {
@@ -116,14 +117,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                               (total, item) => total + item.stockQuantity,
                             );
                       final itemCount = state?.items.length ?? 0;
+                      final lowStockOnly = state?.lowStockOnly ?? false;
 
-                      // Wrap: the summary cards move under the title on
-                      // phones and with large text.
-                      return Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
+                      return TotalsAndFilterRow(
+                        tiles: [
                           SummaryTile(
                             label: 'Items',
                             value: '$itemCount',
@@ -135,66 +132,44 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                             icon: Icons.widgets_outlined,
                           ),
                         ],
+                        // A labelled chip instead of a bare switch inside
+                        // the search box: reads well to TalkBack.
+                        filter: FilterChip(
+                          key: const Key('lowStockOnlyChip'),
+                          label: const Text('Low stock only'),
+                          selected: lowStockOnly,
+                          onSelected: (value) => ref
+                              .read(inventoryViewModelProvider.notifier)
+                              .setLowStockOnly(value),
+                        ),
                       );
                     },
                   ),
                   const SizedBox(height: 8),
-                  Consumer(
-                    builder: (context, ref, child) {
-                      final state = ref.watch(inventoryViewModelProvider).value;
-                      final lowStockOnly = state?.lowStockOnly ?? false;
-
-                      final search = TextField(
-                        controller: _searchController,
-                        decoration: InputDecoration(
-                          labelText: 'Search inventory',
-                          hintText: 'Search by name or barcode',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: IconButton(
-                            tooltip: 'Clear search',
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _searchController.clear();
-
-                              ref
-                                  .read(inventoryViewModelProvider.notifier)
-                                  .search('');
-                            },
-                          ),
+                  SearchBox(
+                    child: TextField(
+                      controller: _searchController,
+                      decoration: InputDecoration(
+                        labelText: 'Search inventory',
+                        hintText: 'Search by name or barcode',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _searchController.clear();
+                            ref
+                                .read(inventoryViewModelProvider.notifier)
+                                .search('');
+                          },
                         ),
-                        onChanged: (value) {
-                          ref
-                              .read(inventoryViewModelProvider.notifier)
-                              .search(value);
-                        },
-                      );
-                      // A labelled chip instead of a bare switch inside the
-                      // search box: fits phones and reads well to TalkBack.
-                      final lowStock = FilterChip(
-                        label: const Text('Low stock only'),
-                        selected: lowStockOnly,
-                        onSelected: (value) => ref
+                      ),
+                      onChanged: (value) {
+                        ref
                             .read(inventoryViewModelProvider.notifier)
-                            .setLowStockOnly(value),
-                      );
-                      if (Breakpoints.isCompactOrLargeText(context)) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SearchBox(child: search),
-                            const SizedBox(height: 4),
-                            lowStock,
-                          ],
-                        );
-                      }
-                      return Row(
-                        children: [
-                          SearchBox.inRow(search),
-                          const SizedBox(width: 8),
-                          lowStock,
-                        ],
-                      );
-                    },
+                            .search(value);
+                      },
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Expanded(

@@ -93,6 +93,7 @@ void main() {
     expect(find.text('Pasta'), findsOneWidget);
     expect(find.text('All (2)'), findsOneWidget);
     expect(find.byTooltip('Edit product'), findsNWidgets(2));
+    expectTotals(products: '2', stock: '20');
 
     await tester.tap(find.text('Food (1)'));
     await tester.pumpAndSettle();
@@ -103,5 +104,24 @@ void main() {
     );
     expect(find.text('Coffee beans'), findsNothing);
     expect(find.text('Pasta'), findsOneWidget);
+    // The totals follow the listed products.
+    expectTotals(products: '1', stock: '8');
   });
+}
+
+void expectTotals({required String products, required String stock}) {
+  expect(
+    find.descendant(
+      of: find.byKey(const Key('productsCount')),
+      matching: find.text(products),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const Key('productsTotalStock')),
+      matching: find.text(stock),
+    ),
+    findsOneWidget,
+  );
 }

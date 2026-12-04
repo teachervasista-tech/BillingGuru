@@ -65,14 +65,24 @@ class CategorySpendCard extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
+                      // Name left, amount right; with large text the
+                      // amount moves under the name instead of splitting it.
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
                         children: [
-                          CircleAvatar(
-                            radius: 6,
-                            backgroundColor: Color(item.category.color),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 6,
+                                backgroundColor: Color(item.category.color),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(child: Text(item.category.name)),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text(item.category.name)),
                           Text(
                             item.budgetCents > 0
                                 ? '${money(item.spentCents)} / ${money(item.budgetCents)}'
@@ -86,6 +96,15 @@ class CategorySpendCard extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      // In words too: red alone is missed by colour-blind
+                      // users and by TalkBack.
+                      if (item.isOverBudget)
+                        Text(
+                          'Over budget',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
                       if (item.budgetCents > 0) ...[
                         const SizedBox(height: 4),
                         LinearProgressIndicator(

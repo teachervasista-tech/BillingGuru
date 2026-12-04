@@ -47,11 +47,18 @@ class ScrollWhenShort extends StatelessWidget {
     final needed = minHeight * scale;
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (!constraints.hasBoundedHeight || constraints.maxHeight >= needed) {
-          return child;
-        }
+        if (!constraints.hasBoundedHeight) return child;
+        final fits = constraints.maxHeight >= needed;
+        // Always the same widgets, scrolling on or off: swapping the tree
+        // when the keyboard opens (which makes the screen short) would
+        // rebuild the focused search field, drop its focus and close the
+        // keyboard again.
         return SingleChildScrollView(
-          child: SizedBox(height: needed, child: child),
+          physics: fits ? const NeverScrollableScrollPhysics() : null,
+          child: SizedBox(
+            height: fits ? constraints.maxHeight : needed,
+            child: child,
+          ),
         );
       },
     );

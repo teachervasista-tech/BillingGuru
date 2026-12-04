@@ -2,6 +2,9 @@ import 'package:billing_guru/core/printing/receipt_paper_size.dart';
 import 'package:billing_guru/core/printing/receipt_template.dart';
 import 'package:billing_guru/core/printing/receipt_template_provider.dart';
 import 'package:billing_guru/core/tax/tax_rate_provider.dart';
+import 'package:billing_guru/core/config/app_features.dart';
+import 'package:billing_guru/core/settings/app_settings_provider.dart';
+import 'package:billing_guru/features/auth/domain/app_user.dart';
 import 'package:billing_guru/features/settings/presentation/screens/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -91,12 +94,15 @@ void main() {
     expect(find.textContaining('TOTAL'), findsOneWidget);
   });
 
-  testWidgets('Settings has no Modules tab', (tester) async {
+  Future<ProviderContainer> pumpSettings(
+    WidgetTester tester,
+    AppUser user,
+  ) async {
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(1600, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = await createTestContainer(user: testInstaller);
+    final container = await createTestContainer(user: user);
     addTearDown(container.dispose);
     await container.read(defaultTaxRateProvider.notifier).loadSavedTaxRate();
 
@@ -107,7 +113,32 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Business'), findsWidgets);
-    expect(find.text('Modules'), findsNothing);
+    return container;
+  }
+
+  Finder tab(String label) =>
+      find.descendant(of: find.byType(TabBar), matching: find.text(label));
+
+  testWidgets('Installer has Modules and Payment options tabs', (tester) async {
+    final container = await pumpSettings(tester, testInstaller);
+    await container
+        .read(appSettingsProvider.notifier)
+        .setFeature(AppFeatures.checkout, false);
+    await tester.pumpAndSettle();
+    expect(tab('Business'), findsOneWidget);
+    // Shown even with the payment screen turned off.
+    expect(tab('Payment options'), findsOneWidget);
+    expect(tab('Modules'), findsOneWidget);
+
+    await tester.tap(tab('Modules'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('feature-checkout')), findsOneWidget);
+  });
+
+  testWidgets('Admin has no Modules tab, even setting up a phone', (
+    tester,
+  ) async {
+    await pumpSettings(tester, testAdmin);
+    expect(tab('Modules'), findsNothing);
   });
 }
